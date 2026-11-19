@@ -10,9 +10,15 @@ git_test/
 ├── pomodoro/             # 🍅 뽀모도로 타이머 & 투두 앱
 │   ├── index.html
 │   └── README.md
-└── menu-picker/          # 🍱 오늘 뭐 먹지? 랜덤 메뉴 추천기 앱
+├── menu-picker/          # 🍱 오늘 뭐 먹지? 랜덤 메뉴 추천기 앱
+│   ├── index.html
+│   └── README.md
+└── guitar-fretboard/     # 🎸 기타 지판 다이어그램 스튜디오
     ├── index.html
-    └── README.md
+    ├── style.css
+    ├── audio.js
+    ├── fretboard.js
+    └── app.js
 ```
 
 ---
@@ -32,6 +38,13 @@ git_test/
   - 슬롯머신 룰렛 애니메이션 & 팡파레 효과음
   - 카테고리별(한식/중식/일식/양식/분식/디저트) 메뉴 필터링
   - 당첨 메뉴 네이버 지도 및 배달 앱 연결 검색
+
+### 3. 🎸 기타 지판 스튜디오 (Guitar Fretboard Studio)
+- **위치**: [`guitar-fretboard/index.html`](guitar-fretboard/index.html)
+- **주요 기능**:
+  - 클릭으로 음 생성, 루트음 지정, Web Audio API 기타 사운드 & 전체 스트럼 연주
+  - 다양한 튜닝, 프렛 구간 프리셋/직접 지정, 목재 테마 및 음명/도수/커스텀 라벨 표시
+  - 고화질 PNG 이미지 저장 및 클립보드 복사 지원
 
 ---
 

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>기타 지판 다이어그램 스튜디오 | Guitar Fretboard Studio</title>
+  <meta name="description" content="클릭으로 기타 음을 확인하고 루트음을 지정하며, 이미지로 다운로드하거나 클립보드로 복사할 수 있는 스마트 기타 지판 연습 도구">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 상단 네비게이션 헤더 -->
+  <header class="app-header">
+    <div class="brand-section">
+      <div class="logo-badge">🎸</div>
+      <div>
+        <h1 class="brand-title">기타 지판 스튜디오</h1>
+        <p class="brand-desc">인터랙티브 지판 다이어그램 & 사운드 생성기</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button id="btnStrum" class="btn" title="선택된 모든 음을 기타 스트럼으로 연주합니다 (단축키: 스페이스바)">
+        <span>🎸</span> 전체 스트럼
+      </button>
+      <button id="btnMuteToggle" class="btn" title="사운드 켜기/끄기">
+        <span id="soundIcon">🔊</span> 사운드 ON
+      </button>
+      <button id="btnCopyClipboard" class="btn btn-clipboard" title="지판 다이어그램을 클립보드에 고화질 이미지로 복사합니다 (단축키: Cmd/Ctrl+C)">
+        <span>📋</span> 클립보드 복사
+      </button>
+      <button id="btnDownloadImage" class="btn btn-primary" title="지판 다이어그램을 PNG 이미지 파일로 다운로드합니다">
+        <span>💾</span> 이미지 저장
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 워크스페이스 -->
+  <main class="main-content">
+    <!-- 상단 컨트롤 툴바 -->
+    <section class="toolbar-card">
+      <div class="toolbar-group" style="flex: 1; min-width: 280px;">
+        <div class="title-input-wrapper">
+          <span style="font-size: 16px;">📝</span>
+          <input type="text" id="inputDiagramTitle" value="C 메이저 코드 (C Major Chord)" placeholder="다이어그램 제목을 입력하세요...">
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <!-- 튜닝 설정 -->
+        <select id="selectTuning" class="select-control" title="기타 튜닝 선택">
+          <option value="standard">스탠다드 (E A D G B E)</option>
+          <option value="dropD">드롭 D (D A D G B E)</option>
+          <option value="dadgad">DADGAD (D A D G A D)</option>
+          <option value="halfStepDown">반음 다운 (Eb Ab Db Gb Bb Eb)</option>
+        </select>
+
+        <!-- 프렛 구간 프리셋 -->
+        <select id="selectFretPreset" class="select-control" title="빠른 프렛 구간 선택">
+          <option value="0_15" selected>0 ~ 15프렛 (기본)</option>
+          <option value="0_24">0 ~ 24프렛 (전체 지판)</option>
+          <option value="0_5">0 ~ 5프렛 (오픈 코드)</option>
+          <option value="5_7">5 ~ 7프렛 (미들 박스)</option>
+          <option value="10_12">10 ~ 12프렛 (하이 박스)</option>
+          <option value="5_8">5 ~ 8프렛 (펜타 1번 폼)</option>
+          <option value="7_10">7 ~ 10프렛 (펜타 2번 폼)</option>
+          <option value="12_15">12 ~ 15프렛 (옥타브 포지션)</option>
+          <option value="custom">직접 지정</option>
+        </select>
+
+        <!-- 프렛 시작 ~ 종료 직접 선택기 -->
+        <div class="fret-range-picker" title="원하는 시작 프렛과 종료 프렛을 직접 지정합니다">
+          <span class="range-label">구간:</span>
+          <select id="selectStartFret" class="range-select" title="시작 프렛"></select>
+          <span class="range-sep">~</span>
+          <select id="selectEndFret" class="range-select" title="종료 프렛"></select>
+          <span class="range-label">F</span>
+        </div>
+
+        <!-- 목재 테마 -->
+        <select id="selectTheme" class="select-control" title="지판 목재 테마">
+          <option value="rosewood" selected>로즈우드 (Rosewood)</option>
+          <option value="ebony">에보니 (Ebony)</option>
+          <option value="modern-dark">스튜디오 다크 (Modern)</option>
+        </select>
+
+        <!-- 표시 모드 (음명, 도수, 운지, 커스텀) -->
+        <div class="segmented-control" id="displayModeControl" title="마커 표시 방식">
+          <button class="seg-btn active" data-mode="notes">음 이름</button>
+          <button class="seg-btn" data-mode="intervals">도수 (Interval)</button>
+          <button class="seg-btn" data-mode="custom">커스텀 텍스트</button>
+        </div>
+
+        <!-- 프리셋 메뉴 -->
+        <select id="selectPreset" class="select-control" title="예제 코드/스케일 불러오기">
+          <option value="" disabled selected>✨ 예제 불러오기</option>
+          <option value="c_major_chord">C 메이저 코드</option>
+          <option value="am7_chord">Am7 오픈 코드</option>
+          <option value="a_minor_pentatonic">A 마이너 펜타토닉 1번 폼</option>
+        </select>
+
+        <!-- 전체 지우기 -->
+        <button id="btnClearAll" class="btn btn-danger" title="모든 마커를 지웁니다">
+          <span>🗑️</span> 초기화
+        </button>
+      </div>
+    </section>
+
+    <!-- 인터랙티브 지판 영역 -->
+    <section class="fretboard-card">
+      <div class="canvas-wrapper">
+        <canvas id="fretboardCanvas"></canvas>
+      </div>
+
+      <!-- 상호작용 안내 배너 -->
+      <div class="instruction-banner">
+        <div class="instruction-chips">
+          <div class="inst-chip">
+            <span class="badge-tag badge-normal">1회 클릭</span>
+            <span>음 생성 &amp; 소리 연주</span>
+          </div>
+          <div class="inst-chip">
+            <span class="badge-tag badge-root">2회 클릭</span>
+            <span>★ <strong>루트음(Root)</strong>으로 지정</span>
+          </div>
+          <div class="inst-chip">
+            <span class="badge-tag" style="background: rgba(255,255,255,0.1); color: #cbd5e1;">3회 클릭 / 우클릭</span>
+            <span>마커 제거</span>
+          </div>
+        </div>
+        <div style="font-size: 12px; color: var(--text-dim);">
+          💡 0번(Nut 왼쪽) 클릭 시 개방현 연주
+        </div>
+      </div>
+    </section>
+
+    <!-- 마커 인스펙터 (선택된 음 설정 & 원하는 텍스트 작성) -->
+    <section class="inspector-card" id="markerInspector" style="display: none;">
+      <div class="inspector-info">
+        <div class="selected-note-badge" id="inspectorBadge">C</div>
+        <div>
+          <div class="note-coords-title" id="inspectorCoords">5번줄 3프렛 (C3)</div>
+          <div class="note-coords-sub" id="inspectorFreq">주파수: 130.8 Hz</div>
+        </div>
+      </div>
+
+      <div class="inspector-controls">
+        <!-- 상태 토글 -->
+        <div class="segmented-control" id="inspectorTypeControl">
+          <button class="seg-btn active" id="btnTypeNormal">일반 구성음</button>
+          <button class="seg-btn" id="btnTypeRoot" style="color: #fca5a5;">★ 루트음 (Root)</button>
+        </div>
+
+        <!-- 지판 위에 내가 원하는 걸 적을 수 있는 입력란 -->
+        <div class="custom-text-box">
+          <span style="font-size: 13.5px; color: var(--text-muted); flex-shrink: 0; white-space: nowrap;">✏️ 라벨:</span>
+          <input type="text" id="inputCustomLabel" placeholder="원하는 텍스트 입력 (예: R, b3, 도, 1...)" maxlength="8">
+        </div>
+
+        <!-- 빠른 도수/운지 삽입 칩 -->
+        <div class="chips-row">
+          <span style="font-size: 12px; color: var(--text-dim);">빠른 입력:</span>
+          <button class="chip-btn" data-text="R">R</button>
+          <button class="chip-btn" data-text="b3">b3</button>
+          <button class="chip-btn" data-text="3">3</button>
+          <button class="chip-btn" data-text="5">5</button>
+          <button class="chip-btn" data-text="b7">b7</button>
+          <button class="chip-btn" data-text="1">1번손</button>
+          <button class="chip-btn" data-text="2">2번손</button>
+          <button class="chip-btn" data-text="3">3번손</button>
+          <button class="chip-btn" data-text="4">4번손</button>
+          <button class="chip-btn" data-text="T">엄지(T)</button>
+          <button class="chip-btn" data-reset="true">기본음 복원</button>
+        </div>
+
+        <!-- 개별 삭제 버튼 -->
+        <button id="btnDeleteSelectedMarker" class="btn btn-danger" style="padding: 7px 12px; font-size: 12.5px;">
+          <span>✕</span> 이 음 삭제
+        </button>
+      </div>
+    </section>
+
+    <!-- 하단 분석 및 상태 바 -->
+    <footer class="status-bar">
+      <div class="note-collection">
+        <span>현재 구성음:</span>
+        <div id="activeNotesList" style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <span class="note-pill">선택된 음 없음</span>
+        </div>
+      </div>
+      <div id="detectedChordInfo" style="font-weight: 600; color: #f8fafc;">
+        루트음: <span id="currentRootDisplay" style="color: #f87171;">미지정</span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- 스크립트 연결 -->
+  <script src="audio.js"></script>
+  <script src="fretboard.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

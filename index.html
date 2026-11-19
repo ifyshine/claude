@@ -57,7 +57,7 @@
     </header>
 
     <!-- Main Section -->
-    <main class="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 my-auto">
+    <main class="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 my-auto">
       
       <div class="text-center max-w-xl mx-auto mb-12">
         <span class="px-3.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-xs font-bold tracking-wider uppercase border border-indigo-500/20">
@@ -72,7 +72,7 @@
       </div>
 
       <!-- Service Portal Cards Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         
         <!-- App 1: Pomodoro Timer -->
         <a href="./pomodoro/index.html" class="group relative rounded-3xl p-8 bg-slate-900/80 border border-slate-800 hover:border-rose-500/50 shadow-2xl transition-all duration-300 hover:-translate-y-1.5 flex flex-col justify-between overflow-hidden">
@@ -117,6 +117,29 @@
           <div class="mt-8 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 font-semibold">
             <span>🎰 룰렛 애니메이션 · 지도/배달 연동</span>
             <span class="text-orange-400 group-hover:underline">실행하기 →</span>
+          </div>
+        </a>
+
+        <!-- App 3: Guitar Fretboard Studio -->
+        <a href="./guitar-fretboard/index.html" class="group relative rounded-3xl p-8 bg-slate-900/80 border border-slate-800 hover:border-indigo-500/50 shadow-2xl transition-all duration-300 hover:-translate-y-1.5 flex flex-col justify-between overflow-hidden">
+          <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-indigo-500/10 rounded-full blur-2xl group-hover:bg-indigo-500/20 transition-all"></div>
+          
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center text-3xl mb-6 group-hover:scale-110 transition-transform">
+              🎸
+            </div>
+            <h3 class="text-2xl font-bold text-white group-hover:text-indigo-400 transition-colors flex items-center gap-2">
+              기타 지판 스튜디오 <i data-lucide="arrow-right" class="w-5 h-5 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all"></i>
+            </h3>
+            <p class="text-xs text-indigo-400 font-semibold mt-1 mb-4">인터랙티브 지판 다이어그램 &amp; 사운드</p>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              클릭으로 기타 음을 연주하고 루트음·도수·커스텀 라벨을 지정해 고화질 다이어그램 이미지로 저장하거나 복사하세요.
+            </p>
+          </div>
+
+          <div class="mt-8 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 font-semibold">
+            <span>🎵 Web Audio 스트럼 · PNG 저장/복사</span>
+            <span class="text-indigo-400 group-hover:underline">실행하기 →</span>
           </div>
         </a>
 
