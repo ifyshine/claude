@@ -254,6 +254,87 @@ class FretboardEngine {
     this.render();
   }
 
+  setUseFlats(useFlats) {
+    this.useFlats = Boolean(useFlats);
+    for (const marker of this.markers.values()) {
+      const info = this.getNoteInfo(marker.stringIndex, marker.fret);
+      if (info) {
+        marker.noteName = info.noteName;
+        marker.octave = info.octave;
+        marker.midi = info.midi;
+        marker.freq = info.freq;
+      }
+    }
+    this.render();
+  }
+
+  setMarkers(markerDefs, options = {}) {
+    if (typeof options.useFlats === 'boolean') {
+      this.useFlats = options.useFlats;
+    }
+    this.markers.clear();
+    this.selectedMarkerKey = null;
+
+    let firstRootKey = null;
+    let firstKey = null;
+
+    for (const item of markerDefs || []) {
+      const info = this.getNoteInfo(item.stringIndex, item.fret);
+      if (!info) continue;
+      const key = `${item.stringIndex}_${item.fret}`;
+      this.markers.set(key, {
+        stringIndex: item.stringIndex,
+        fret: item.fret,
+        noteName: info.noteName,
+        octave: info.octave,
+        midi: info.midi,
+        freq: info.freq,
+        type: item.type === 'root' ? 'root' : 'normal',
+        customText: item.customText || '',
+        color: item.color || null
+      });
+      if (!firstKey) firstKey = key;
+      if (item.type === 'root' && !firstRootKey) firstRootKey = key;
+    }
+
+    if (options.selectRoot) {
+      this.selectedMarkerKey = firstRootKey || firstKey;
+    }
+
+    this.render();
+  }
+
+  setRootByPitchClass(rootPc) {
+    let firstRootKey = null;
+    for (const [key, marker] of this.markers.entries()) {
+      const isRoot = (marker.midi % 12) === ((rootPc % 12) + 12) % 12;
+      marker.type = isRoot ? 'root' : 'normal';
+      if (isRoot && !firstRootKey) firstRootKey = key;
+    }
+    if (firstRootKey) {
+      this.selectedMarkerKey = firstRootKey;
+    }
+    this.render();
+  }
+
+  serializeState() {
+    return {
+      tuningKey: this.currentTuningKey,
+      startFret: this.startFret,
+      endFret: this.endFret,
+      displayMode: this.displayMode,
+      useFlats: this.useFlats,
+      title: this.title,
+      markers: Array.from(this.markers.values()).map(m => ({
+        stringIndex: m.stringIndex,
+        fret: m.fret,
+        type: m.type,
+        customText: m.customText || '',
+        color: m.color || null
+      }))
+    };
+  }
+
   strumAll() {
     if (!window.guitarAudio || this.markers.size === 0) return;
     const noteList = Array.from(this.markers.values());

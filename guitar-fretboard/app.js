@@ -3,8 +3,11 @@
 document.addEventListener('DOMContentLoaded', () => {
   const canvas = document.getElementById('fretboardCanvas');
   const fretboard = new FretboardEngine(canvas);
+  const ChordEngine = window.ChordEngine;
 
-  // DOM 요소 참조
+  const SAVED_FORMS_STORAGE_KEY = 'guitar_fretboard_saved_forms_v1';
+
+  // 기존 DOM 요소 참조
   const inputTitle = document.getElementById('inputDiagramTitle');
   const selectTuning = document.getElementById('selectTuning');
   const selectFretPreset = document.getElementById('selectFretPreset');
@@ -15,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnClearAll = document.getElementById('btnClearAll');
   const btnStrum = document.getElementById('btnStrum');
   const btnMuteToggle = document.getElementById('btnMuteToggle');
-  const soundIcon = document.getElementById('soundIcon');
+  const btnQuickSaveForm = document.getElementById('btnQuickSaveForm');
   const btnCopyClipboard = document.getElementById('btnCopyClipboard');
   const btnDownloadImage = document.getElementById('btnDownloadImage');
   const displayModeButtons = document.querySelectorAll('#displayModeControl .seg-btn');
@@ -36,6 +39,65 @@ document.addEventListener('DOMContentLoaded', () => {
   const currentRootDisplay = document.getElementById('currentRootDisplay');
   const toastContainer = document.getElementById('toastContainer');
 
+  // 기능 2: 코드 검색 DOM 요소
+  const chordSearchForm = document.getElementById('chordSearchForm');
+  const inputChordSearch = document.getElementById('inputChordSearch');
+  const chordSuggestionList = document.getElementById('chordSuggestionList');
+  const quickChordChips = document.querySelectorAll('.quick-chord-chip');
+  const voicingBar = document.getElementById('voicingBar');
+  const voicingChordBadge = document.getElementById('voicingChordBadge');
+  const voicingChordKr = document.getElementById('voicingChordKr');
+  const voicingPositionText = document.getElementById('voicingPositionText');
+  const voicingTabText = document.getElementById('voicingTabText');
+  const btnPrevVoicing = document.getElementById('btnPrevVoicing');
+  const btnNextVoicing = document.getElementById('btnNextVoicing');
+  const btnSaveSearchedVoicing = document.getElementById('btnSaveSearchedVoicing');
+
+  // 기능 3: 코드 검증 DOM 요소
+  const verifierStatusBadge = document.getElementById('verifierStatusBadge');
+  const btnRunVerify = document.getElementById('btnRunVerify');
+  const verifierPrimarySymbol = document.getElementById('verifierPrimarySymbol');
+  const verifierVerdictTitle = document.getElementById('verifierVerdictTitle');
+  const verifierVerdictDesc = document.getElementById('verifierVerdictDesc');
+  const verifierBreakdown = document.getElementById('verifierBreakdown');
+  const verifierPlayability = document.getElementById('verifierPlayability');
+  const verifierActions = document.getElementById('verifierActions');
+  const btnApplyChordTitle = document.getElementById('btnApplyChordTitle');
+  const btnAutoSetRoot = document.getElementById('btnAutoSetRoot');
+  const btnSaveVerifiedForm = document.getElementById('btnSaveVerifiedForm');
+  const verifierExtras = document.getElementById('verifierExtras');
+  const verifierExtrasLabel = document.getElementById('verifierExtrasLabel');
+  const verifierExtrasList = document.getElementById('verifierExtrasList');
+
+  // 기능 1: 저장된 코드 폼 DOM 요소
+  const saveFormForm = document.getElementById('saveFormForm');
+  const inputSaveFormName = document.getElementById('inputSaveFormName');
+  const savedFormsCount = document.getElementById('savedFormsCount');
+  const savedFormsGrid = document.getElementById('savedFormsGrid');
+
+  // 상태 변수
+  let searchState = {
+    parsedChord: null,
+    voicings: [],
+    currentIndex: 0
+  };
+  let suggestionItems = [];
+  let activeSuggestionIdx = -1;
+
+  let currentVerification = null;
+  let activeVerifiedCandidate = null;
+  let savedForms = [];
+
+  // 안전한 HTML 이스케이프 헬퍼 (토스트 강조 등에 사용)
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   // 토스트 메시지 띄우기 함수
   function showToast(message, type = 'normal') {
     const toast = document.createElement('div');
@@ -49,6 +111,46 @@ document.addEventListener('DOMContentLoaded', () => {
       toast.style.transform = 'translateY(10px)';
       setTimeout(() => toast.remove(), 300);
     }, 2800);
+  }
+
+  // 프렛 범위 UI 동기화 헬퍼
+  function syncFretRangeUI(start, end) {
+    selectStartFret.value = String(start);
+    selectEndFret.value = String(end);
+    const presetKey = `${start}_${end}`;
+    const hasPreset = Array.from(selectFretPreset.options).some(opt => opt.value === presetKey);
+    selectFretPreset.value = hasPreset ? presetKey : 'custom';
+  }
+
+  // 마커가 현재 프렛 구간 밖에 있으면 자동으로 범위 조정
+  function ensureFretsVisible(markers) {
+    if (!markers || markers.length === 0) return;
+    const frets = markers.map(m => m.fret);
+    const hasOpen = frets.includes(0);
+    const positiveFrets = frets.filter(f => f > 0);
+    const minPos = positiveFrets.length > 0 ? Math.min(...positiveFrets) : 0;
+    const maxFret = Math.max(...frets);
+
+    const outOfRange =
+      (hasOpen && fretboard.startFret > 0) ||
+      (minPos > 0 && minPos < fretboard.startFret) ||
+      maxFret > fretboard.endFret;
+
+    if (!outOfRange) return;
+
+    let nextStart = 0;
+    let nextEnd = 15;
+
+    if (!hasOpen && maxFret > 15) {
+      nextStart = Math.max(0, minPos - 1);
+      nextEnd = Math.min(24, Math.max(maxFret + 2, nextStart + 8));
+    } else if (maxFret > 15) {
+      nextStart = 0;
+      nextEnd = 24;
+    }
+
+    fretboard.setFretRange(nextStart, nextEnd);
+    syncFretRangeUI(nextStart, nextEnd);
   }
 
   // 인스펙터 패널 갱신
@@ -68,23 +170,20 @@ document.addEventListener('DOMContentLoaded', () => {
     inspectorCoords.textContent = noteInfo;
     inspectorFreq.textContent = `주파수: ${Math.round(marker.freq * 10) / 10} Hz`;
 
-    // 뱃지 표시
     const isRoot = marker.type === 'root';
     inspectorBadge.textContent = marker.customText || (isRoot ? 'R' : marker.noteName);
     inspectorBadge.classList.toggle('is-root', isRoot);
 
-    // 버튼 활성 상태
     btnTypeNormal.classList.toggle('active', !isRoot);
     btnTypeRoot.classList.toggle('active', isRoot);
 
-    // 인풋 값
     inputCustomLabel.value = marker.customText || '';
   }
 
   // 상태 바 요약 갱신
   function updateStatusBar() {
     const markers = Array.from(fretboard.markers.values());
-    
+
     if (markers.length === 0) {
       activeNotesList.innerHTML = '<span class="note-pill">선택된 음 없음</span>';
       currentRootDisplay.textContent = '미지정';
@@ -92,31 +191,643 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // 고유 음 목록 수집
     const uniqueNotes = Array.from(new Set(markers.map(m => m.noteName)));
-    activeNotesList.innerHTML = uniqueNotes
-      .map(n => `<span class="note-pill">${n}</span>`)
-      .join('');
+    activeNotesList.innerHTML = '';
+    for (const n of uniqueNotes) {
+      const pill = document.createElement('span');
+      pill.className = 'note-pill';
+      pill.textContent = n;
+      activeNotesList.appendChild(pill);
+    }
 
-    // 루트음 찾기
     const rootMarker = markers.find(m => m.type === 'root');
     if (rootMarker) {
       currentRootDisplay.textContent = `${rootMarker.noteName} (Root)`;
       currentRootDisplay.style.color = '#ef4444';
     } else {
-      currentRootDisplay.textContent = '지정되지 않음 (더블클릭으로 지정)';
+      currentRootDisplay.textContent = '지정되지 않음 (2회 클릭으로 지정)';
       currentRootDisplay.style.color = '#94a3b8';
     }
   }
 
-  // 마커 변경 콜백 등록
+  // =========================================================================
+  // 기능 3: 실시간 코드 검증 UI 렌더링
+  // =========================================================================
+  function renderBreakdown(candidate) {
+    verifierBreakdown.innerHTML = '';
+    if (!candidate || !candidate.breakdown) return;
+
+    for (const item of candidate.breakdown) {
+      const pill = document.createElement('span');
+      pill.className = `breakdown-pill${item.isRoot ? ' is-root' : ''}`;
+
+      const noteEl = document.createElement('span');
+      noteEl.textContent = item.note;
+      pill.appendChild(noteEl);
+
+      const ivEl = document.createElement('span');
+      ivEl.className = 'iv-tag';
+      ivEl.textContent = item.isBass && !item.isRoot ? `${item.interval}/Bass` : item.interval;
+      pill.appendChild(ivEl);
+
+      verifierBreakdown.appendChild(pill);
+    }
+  }
+
+  function displayVerifiedCandidate(candidate, result) {
+    activeVerifiedCandidate = candidate;
+    verifierPrimarySymbol.className = 'verifier-symbol';
+
+    if (candidate) {
+      verifierPrimarySymbol.textContent = candidate.symbol;
+      if (result.isValidChord) {
+        verifierPrimarySymbol.classList.add('is-valid');
+        verifierVerdictTitle.textContent = `${candidate.symbol} 코드로 표현 가능`;
+        verifierVerdictDesc.textContent = candidate.krName
+          + (candidate.matchType === 'omitted'
+            ? ` · ${candidate.omittedIntervals.join(', ')}음이 생략되었지만 유효한 기타 코드 보이싱입니다.`
+            : (candidate.isSlash
+              ? ` · 최저음이 ${candidate.bassName}인 전위(슬래시) 코드입니다.`
+              : ' · 선택된 모든 음이 표준 코드 구성음과 정확히 일치합니다.'));
+      } else {
+        verifierPrimarySymbol.classList.add('is-warn');
+        verifierVerdictTitle.textContent = result.verdictTitle;
+        verifierVerdictDesc.textContent = result.verdictSubtitle;
+      }
+      renderBreakdown(candidate);
+      verifierActions.hidden = false;
+    } else {
+      verifierPrimarySymbol.textContent = result.status === 'empty' ? '—' : (result.status === 'not_chord' ? '✕' : '!');
+      if (result.status === 'not_chord') verifierPrimarySymbol.classList.add('is-invalid');
+      else if (result.status !== 'empty') verifierPrimarySymbol.classList.add('is-warn');
+
+      verifierVerdictTitle.textContent = result.verdictTitle;
+      verifierVerdictDesc.textContent = result.verdictSubtitle;
+      verifierBreakdown.innerHTML = '';
+      verifierActions.hidden = fretboard.markers.size === 0;
+    }
+  }
+
+  function updateChordVerifier(showFeedbackToast = false) {
+    if (!ChordEngine) return;
+    const markers = Array.from(fretboard.markers.values());
+    const result = ChordEngine.verifyChord(markers);
+    currentVerification = result;
+
+    // 상태 배지 갱신
+    verifierStatusBadge.className = 'status-pill';
+    if (result.status === 'valid') {
+      verifierStatusBadge.classList.add('status-valid');
+      verifierStatusBadge.textContent = '✅ 코드 성립';
+    } else if (result.status === 'valid_omitted') {
+      verifierStatusBadge.classList.add('status-valid');
+      verifierStatusBadge.textContent = '✅ 코드 성립 (생략형)';
+    } else if (result.status === 'dyad' || result.status === 'single_note') {
+      verifierStatusBadge.classList.add('status-warn');
+      verifierStatusBadge.textContent = '⚠️ 불완전 화음';
+    } else if (result.status === 'not_chord') {
+      verifierStatusBadge.classList.add('status-invalid');
+      verifierStatusBadge.textContent = '❌ 표준 코드 아님';
+    } else {
+      verifierStatusBadge.classList.add('status-neutral');
+      verifierStatusBadge.textContent = '대기 중';
+    }
+
+    displayVerifiedCandidate(result.primary, result);
+
+    // 스트럼 가능 여부 태그
+    if (markers.length === 0) {
+      verifierPlayability.hidden = true;
+    } else {
+      verifierPlayability.hidden = false;
+      const usedStrings = new Set(markers.map(m => m.stringIndex)).size;
+      if (result.sameStringConflict) {
+        verifierPlayability.className = 'playability-tag is-warning';
+        verifierPlayability.textContent = '⚠️ 같은 줄 중복 음 존재 (동시 스트럼 불가)';
+      } else {
+        const bassNote = result.bassMarker ? `${result.bassMarker.noteName}${result.bassMarker.octave}` : '';
+        verifierPlayability.className = 'playability-tag';
+        verifierPlayability.textContent = `🎸 스트럼 가능 · ${usedStrings}줄 사용 · 최저음 ${bassNote}`;
+      }
+    }
+
+    // 버튼 활성 조정 (루트 자동 지정 & 제목 적용은 후보가 있을 때만)
+    btnApplyChordTitle.hidden = !result.primary;
+    btnAutoSetRoot.hidden = !result.primary;
+
+    // 다른 해석 또는 근사 코드 표시
+    verifierExtrasList.innerHTML = '';
+    if (result.alternatives && result.alternatives.length > 0) {
+      verifierExtras.hidden = false;
+      verifierExtrasLabel.textContent = '다른 가능한 코드 해석:';
+      const allCandidates = [result.primary, ...result.alternatives];
+      allCandidates.forEach((cand) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'alt-chord-chip';
+        chip.textContent = cand.symbol;
+        chip.title = cand.krName;
+        chip.addEventListener('click', () => {
+          displayVerifiedCandidate(cand, result);
+        });
+        verifierExtrasList.appendChild(chip);
+      });
+    } else if (result.nearMatches && result.nearMatches.length > 0) {
+      verifierExtras.hidden = false;
+      verifierExtrasLabel.textContent = '가장 가까운 코드 힌트:';
+      for (const nm of result.nearMatches) {
+        const pill = document.createElement('span');
+        pill.className = 'near-match-pill';
+        const diffParts = [];
+        if (nm.extraNotes.length > 0) diffParts.push(`추가음: ${nm.extraNotes.join(', ')}`);
+        if (nm.missingNotes.length > 0) diffParts.push(`부족음: ${nm.missingNotes.join(', ')}`);
+        pill.textContent = `${nm.symbol} (${diffParts.join(' / ')})`;
+        verifierExtrasList.appendChild(pill);
+      }
+    } else {
+      verifierExtras.hidden = true;
+    }
+
+    if (showFeedbackToast) {
+      if (result.isValidChord && result.primary) {
+        showToast(`✅ 검증 완료: <b>${escapeHtml(result.primary.symbol)}</b> (${escapeHtml(result.primary.krName)})`, 'success');
+      } else {
+        showToast(`🧪 검증 결과: <b>${escapeHtml(result.verdictTitle)}</b>`);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 기능 2: 코드 검색 & 보이싱 지판 표시
+  // =========================================================================
+  function hideSuggestions() {
+    chordSuggestionList.hidden = true;
+    inputChordSearch.setAttribute('aria-expanded', 'false');
+    activeSuggestionIdx = -1;
+  }
+
+  function renderSuggestions(query) {
+    if (!ChordEngine) return;
+    suggestionItems = ChordEngine.getSuggestions(query);
+    chordSuggestionList.innerHTML = '';
+    activeSuggestionIdx = -1;
+
+    if (suggestionItems.length === 0) {
+      hideSuggestions();
+      return;
+    }
+
+    suggestionItems.forEach((item, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'suggestion-item';
+      btn.setAttribute('role', 'option');
+      btn.dataset.index = String(idx);
+
+      const symSpan = document.createElement('span');
+      symSpan.className = 'suggestion-symbol';
+      symSpan.textContent = item.displayName;
+
+      const krSpan = document.createElement('span');
+      krSpan.className = 'suggestion-kr';
+      krSpan.textContent = item.krName;
+
+      btn.appendChild(symSpan);
+      btn.appendChild(krSpan);
+
+      btn.addEventListener('mousedown', (e) => {
+        // blur보다 먼저 선택되도록 처리
+        e.preventDefault();
+        inputChordSearch.value = item.displayName;
+        hideSuggestions();
+        executeChordSearch(item.displayName);
+      });
+
+      chordSuggestionList.appendChild(btn);
+    });
+
+    chordSuggestionList.hidden = false;
+    inputChordSearch.setAttribute('aria-expanded', 'true');
+  }
+
+  function applySearchVoicing(index, playAudio = true) {
+    const { parsedChord, voicings } = searchState;
+    if (!parsedChord || voicings.length === 0) return;
+
+    const safeIdx = ((index % voicings.length) + voicings.length) % voicings.length;
+    searchState.currentIndex = safeIdx;
+    const voicing = voicings[safeIdx];
+
+    const markers = ChordEngine.frets6to1ToMarkers(voicing.frets, parsedChord, fretboard.tuning);
+    ensureFretsVisible(markers);
+    fretboard.setMarkers(markers, {
+      useFlats: parsedChord.preferFlats,
+      selectRoot: true
+    });
+
+    const diagramTitle = `${parsedChord.displayName} (${voicing.posLabel})`;
+    inputTitle.value = diagramTitle;
+    fretboard.title = diagramTitle;
+
+    // 보이싱 바 업데이트
+    voicingBar.hidden = false;
+    voicingChordBadge.textContent = parsedChord.displayName;
+    voicingChordKr.textContent = parsedChord.krName;
+    voicingPositionText.textContent = `포지션 ${safeIdx + 1} / ${voicings.length} · ${voicing.posLabel}`;
+    voicingTabText.textContent = `TAB: ${voicing.tab}`;
+
+    const multiple = voicings.length > 1;
+    btnPrevVoicing.disabled = !multiple;
+    btnNextVoicing.disabled = !multiple;
+
+    updateStatusBar();
+    updateInspector(fretboard.selectedMarkerKey);
+    updateChordVerifier(false);
+
+    if (playAudio) {
+      fretboard.strumAll();
+    }
+  }
+
+  function executeChordSearch(rawQuery) {
+    if (!ChordEngine) return;
+    const query = (rawQuery || '').trim();
+    if (!query) {
+      showToast('⚠️ 검색할 코드명을 입력해 주세요. (예: C, Am7, Fmaj7, D/F#)');
+      return;
+    }
+
+    const parsed = ChordEngine.parseChordQuery(query);
+    if (!parsed) {
+      showToast(`⚠️ <b>${escapeHtml(query)}</b> 코드를 인식하지 못했습니다.<br>예시: C, Cm, Am7, Fmaj7, G7sus4, D/F#, F#m7b5`);
+      return;
+    }
+
+    const voicings = ChordEngine.findVoicings(parsed, fretboard.tuning, 8);
+    if (voicings.length === 0) {
+      showToast(`⚠️ 현재 튜닝에서 <b>${escapeHtml(parsed.displayName)}</b>의 연주 가능한 보이싱을 찾지 못했습니다.`);
+      return;
+    }
+
+    searchState = {
+      parsedChord: parsed,
+      voicings,
+      currentIndex: 0
+    };
+
+    inputChordSearch.value = parsed.displayName;
+    hideSuggestions();
+    applySearchVoicing(0, true);
+    showToast(`🎸 <b>${escapeHtml(parsed.displayName)}</b> 코드 보이싱 ${voicings.length}개를 찾았습니다!`, 'success');
+  }
+
+  // 코드 검색 폼 제출
+  chordSearchForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    executeChordSearch(inputChordSearch.value);
+  });
+
+  // 코드 검색 입력 & 자동완성 (IME-safe Enter 처리 포함)
+  inputChordSearch.addEventListener('input', () => {
+    renderSuggestions(inputChordSearch.value);
+  });
+
+  inputChordSearch.addEventListener('focus', () => {
+    renderSuggestions(inputChordSearch.value);
+  });
+
+  inputChordSearch.addEventListener('blur', () => {
+    setTimeout(hideSuggestions, 120);
+  });
+
+  inputChordSearch.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' && !chordSuggestionList.hidden && suggestionItems.length > 0) {
+      event.preventDefault();
+      activeSuggestionIdx = (activeSuggestionIdx + 1) % suggestionItems.length;
+      updateSuggestionHighlight();
+      return;
+    }
+    if (event.key === 'ArrowUp' && !chordSuggestionList.hidden && suggestionItems.length > 0) {
+      event.preventDefault();
+      activeSuggestionIdx = (activeSuggestionIdx - 1 + suggestionItems.length) % suggestionItems.length;
+      updateSuggestionHighlight();
+      return;
+    }
+    if (event.key === 'Escape') {
+      hideSuggestions();
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      // IME 조합 중(한글/일본어/중국어 및 Safari keyCode 229) 조기 제출 방지
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
+      if (!chordSuggestionList.hidden && activeSuggestionIdx >= 0 && suggestionItems[activeSuggestionIdx]) {
+        inputChordSearch.value = suggestionItems[activeSuggestionIdx].displayName;
+        hideSuggestions();
+      }
+      chordSearchForm.requestSubmit();
+    }
+  });
+
+  function updateSuggestionHighlight() {
+    const items = chordSuggestionList.querySelectorAll('.suggestion-item');
+    items.forEach((el, idx) => {
+      el.classList.toggle('is-active', idx === activeSuggestionIdx);
+      if (idx === activeSuggestionIdx) {
+        el.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  // 추천 코드 칩 클릭
+  quickChordChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const chord = chip.dataset.chord;
+      if (chord) {
+        executeChordSearch(chord);
+      }
+    });
+  });
+
+  // 이전/다음 보이싱 전환
+  btnPrevVoicing.addEventListener('click', () => {
+    applySearchVoicing(searchState.currentIndex - 1, true);
+  });
+
+  btnNextVoicing.addEventListener('click', () => {
+    applySearchVoicing(searchState.currentIndex + 1, true);
+  });
+
+  // =========================================================================
+  // 기능 1: 내가 지정한 코드 폼 저장 / 불러오기 / 연주 / 삭제 (localStorage)
+  // =========================================================================
+  function loadSavedFormsFromStorage() {
+    try {
+      const raw = localStorage.getItem(SAVED_FORMS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (err) {
+      console.warn('저장된 코드 폼을 불러오는 중 오류:', err);
+      return [];
+    }
+  }
+
+  function persistSavedForms() {
+    try {
+      localStorage.setItem(SAVED_FORMS_STORAGE_KEY, JSON.stringify(savedForms));
+    } catch (err) {
+      console.error('localStorage 저장 실패:', err);
+      showToast('⚠️ 브라우저 저장 공간 문제로 코드 폼을 저장하지 못했습니다.');
+    }
+  }
+
+  function previewSavedFormAudio(form) {
+    if (!window.guitarAudio || !form || !Array.isArray(form.markers)) return;
+    const tuningObj = TUNING_PRESETS[form.tuningKey] || TUNING_PRESETS.standard;
+    const notesToPlay = form.markers
+      .map(m => {
+        const str = tuningObj.notes[m.stringIndex];
+        if (!str) return null;
+        const midi = str.midi + m.fret;
+        return {
+          stringIndex: m.stringIndex,
+          freq: 440 * Math.pow(2, (midi - 69) / 12)
+        };
+      })
+      .filter(Boolean);
+
+    if (notesToPlay.length > 0) {
+      window.guitarAudio.strumNotes(notesToPlay);
+    }
+  }
+
+  function applySavedFormToBoard(form) {
+    if (!form) return;
+
+    // 튜닝 복원
+    const tuningKey = TUNING_PRESETS[form.tuningKey] ? form.tuningKey : 'standard';
+    fretboard.currentTuningKey = tuningKey;
+    selectTuning.value = tuningKey;
+
+    // 프렛 구간 복원
+    const s = typeof form.startFret === 'number' ? form.startFret : 0;
+    const e = typeof form.endFret === 'number' ? form.endFret : 15;
+    fretboard.setFretRange(s, e);
+    syncFretRangeUI(s, e);
+
+    // 표시 모드 복원
+    const mode = form.displayMode || 'notes';
+    fretboard.displayMode = mode;
+    displayModeButtons.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+
+    // 제목 및 마커 복원
+    inputTitle.value = form.name;
+    fretboard.title = form.name;
+    fretboard.setMarkers(form.markers || [], {
+      useFlats: Boolean(form.useFlats),
+      selectRoot: true
+    });
+
+    // 검색 보이싱 바 숨김
+    voicingBar.hidden = true;
+
+    updateStatusBar();
+    updateInspector(fretboard.selectedMarkerKey);
+    updateChordVerifier(false);
+    fretboard.strumAll();
+
+    showToast(`📚 <b>${escapeHtml(form.name)}</b> 코드 폼을 불러왔습니다!`, 'success');
+  }
+
+  function renderSavedForms() {
+    savedFormsCount.textContent = String(savedForms.length);
+    savedFormsGrid.innerHTML = '';
+
+    if (savedForms.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'saved-empty-state';
+      empty.innerHTML = '아직 저장된 코드 폼이 없습니다. 지판에 원하는 운지를 찍은 뒤 <strong>⭐ 현재 폼 저장</strong>을 눌러 나만의 코드북을 만들어 보세요!';
+      savedFormsGrid.appendChild(empty);
+      return;
+    }
+
+    for (const form of savedForms) {
+      const card = document.createElement('article');
+      card.className = 'saved-form-item';
+
+      const top = document.createElement('div');
+      top.className = 'saved-form-top';
+
+      const titleWrap = document.createElement('div');
+      const nameEl = document.createElement('div');
+      nameEl.className = 'saved-form-name';
+      nameEl.textContent = form.name;
+
+      const tuningLabel = TUNING_PRESETS[form.tuningKey]?.name?.split(' ')[0] || '스탠다드';
+      const metaEl = document.createElement('div');
+      metaEl.className = 'saved-form-meta';
+      metaEl.textContent = `${tuningLabel} · ${form.startFret}~${form.endFret}F${form.detectedSymbol ? ` · ${form.detectedSymbol}` : ''}`;
+
+      titleWrap.appendChild(nameEl);
+      titleWrap.appendChild(metaEl);
+
+      const tabBadge = document.createElement('code');
+      tabBadge.className = 'tab-code';
+      tabBadge.textContent = form.tab || ChordEngine.getTabFromMarkers(form.markers || []);
+
+      top.appendChild(titleWrap);
+      top.appendChild(tabBadge);
+      card.appendChild(top);
+
+      // 구성음 칩
+      const notesRow = document.createElement('div');
+      notesRow.className = 'saved-form-notes';
+      const tuningObj = TUNING_PRESETS[form.tuningKey] || TUNING_PRESETS.standard;
+      const seenNotes = new Map();
+      for (const m of (form.markers || [])) {
+        const str = tuningObj.notes[m.stringIndex];
+        if (!str) continue;
+        const pc = (str.midi + m.fret) % 12;
+        const noteName = ChordEngine.pcToName(pc, Boolean(form.useFlats));
+        const prev = seenNotes.get(noteName);
+        if (!prev || m.type === 'root') {
+          seenNotes.set(noteName, m.type === 'root');
+        }
+      }
+      for (const [noteName, isRoot] of seenNotes.entries()) {
+        const chip = document.createElement('span');
+        chip.className = `saved-note-chip${isRoot ? ' is-root' : ''}`;
+        chip.textContent = isRoot ? `★ ${noteName}` : noteName;
+        notesRow.appendChild(chip);
+      }
+      card.appendChild(notesRow);
+
+      // 액션 버튼들
+      const actions = document.createElement('div');
+      actions.className = 'saved-form-actions';
+
+      const btnLoad = document.createElement('button');
+      btnLoad.type = 'button';
+      btnLoad.className = 'btn btn-sm btn-load';
+      btnLoad.textContent = '지판에 불러오기';
+      btnLoad.addEventListener('click', () => applySavedFormToBoard(form));
+
+      const btnPlay = document.createElement('button');
+      btnPlay.type = 'button';
+      btnPlay.className = 'btn btn-sm';
+      btnPlay.title = '저장된 코드 소리 들어보기';
+      btnPlay.textContent = '🎸';
+      btnPlay.addEventListener('click', () => previewSavedFormAudio(form));
+
+      const btnDelete = document.createElement('button');
+      btnDelete.type = 'button';
+      btnDelete.className = 'btn btn-sm btn-danger';
+      btnDelete.title = '저장된 코드 폼 삭제';
+      btnDelete.textContent = '🗑️';
+      btnDelete.addEventListener('click', () => {
+        savedForms = savedForms.filter(item => item.id !== form.id);
+        persistSavedForms();
+        renderSavedForms();
+        showToast(`🗑️ <b>${escapeHtml(form.name)}</b> 코드 폼을 삭제했습니다.`);
+      });
+
+      actions.appendChild(btnLoad);
+      actions.appendChild(btnPlay);
+      actions.appendChild(btnDelete);
+      card.appendChild(actions);
+
+      savedFormsGrid.appendChild(card);
+    }
+  }
+
+  function saveCurrentForm(preferredName = '') {
+    if (fretboard.markers.size === 0) {
+      showToast('⚠️ 저장할 음이 없습니다. 먼저 지판에 음을 찍어주세요.');
+      return;
+    }
+
+    const verifiedSymbol = activeVerifiedCandidate?.symbol || currentVerification?.primary?.symbol || '';
+    const finalName = (preferredName || '').trim()
+      || (inputSaveFormName.value || '').trim()
+      || (inputTitle.value || '').trim()
+      || verifiedSymbol
+      || '내 코드 폼';
+
+    const state = fretboard.serializeState();
+    const tab = ChordEngine.getTabFromMarkers(state.markers);
+
+    const newForm = {
+      id: `form_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: finalName,
+      savedAt: Date.now(),
+      tuningKey: state.tuningKey,
+      startFret: state.startFret,
+      endFret: state.endFret,
+      displayMode: state.displayMode,
+      useFlats: state.useFlats,
+      markers: state.markers,
+      tab,
+      detectedSymbol: verifiedSymbol
+    };
+
+    savedForms.unshift(newForm);
+    persistSavedForms();
+    renderSavedForms();
+    inputSaveFormName.value = '';
+
+    showToast(`⭐ <b>${escapeHtml(finalName)}</b> 코드 폼을 저장했습니다!`, 'success');
+  }
+
+  // 저장 폼 제출 이벤트
+  saveFormForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveCurrentForm(inputSaveFormName.value);
+  });
+
+  // 빠른 저장 버튼들
+  btnQuickSaveForm.addEventListener('click', () => saveCurrentForm());
+  btnSaveSearchedVoicing.addEventListener('click', () => saveCurrentForm(inputTitle.value));
+  btnSaveVerifiedForm.addEventListener('click', () => {
+    const suggested = activeVerifiedCandidate?.symbol || inputTitle.value;
+    saveCurrentForm(suggested);
+  });
+
+  // 검증기 액션 버튼들
+  btnRunVerify.addEventListener('click', () => updateChordVerifier(true));
+
+  btnApplyChordTitle.addEventListener('click', () => {
+    if (!activeVerifiedCandidate) return;
+    const label = `${activeVerifiedCandidate.symbol} (${activeVerifiedCandidate.krName})`;
+    inputTitle.value = label;
+    fretboard.title = label;
+    showToast(`📝 다이어그램 제목을 <b>${escapeHtml(activeVerifiedCandidate.symbol)}</b>(으)로 적용했습니다.`, 'success');
+  });
+
+  btnAutoSetRoot.addEventListener('click', () => {
+    if (!activeVerifiedCandidate) return;
+    fretboard.setRootByPitchClass(activeVerifiedCandidate.rootPc);
+    updateStatusBar();
+    updateInspector(fretboard.selectedMarkerKey);
+    updateChordVerifier(false);
+    showToast(`★ <b>${escapeHtml(activeVerifiedCandidate.rootName)}</b> 음을 루트음(Root)으로 지정했습니다.`, 'success');
+  });
+
+  // =========================================================================
+  // 기존 지판 컨트롤 이벤트 바인딩
+  // =========================================================================
   fretboard.onMarkerChange = (event) => {
     updateStatusBar();
-    if (event.action === 'deleted') {
+    if (event && event.action === 'deleted') {
       updateInspector(null);
     } else {
       updateInspector(fretboard.selectedMarkerKey);
     }
+    updateChordVerifier(false);
   };
 
   // 제목 입력
@@ -127,10 +838,21 @@ document.addEventListener('DOMContentLoaded', () => {
   // 튜닝 변경
   selectTuning.addEventListener('change', (e) => {
     fretboard.currentTuningKey = e.target.value;
+    if (!voicingBar.hidden && searchState.parsedChord) {
+      const voicings = ChordEngine.findVoicings(searchState.parsedChord, fretboard.tuning, 8);
+      if (voicings.length > 0) {
+        searchState.voicings = voicings;
+        applySearchVoicing(0, false);
+        showToast(`기타 튜닝이 <b>${escapeHtml(TUNING_PRESETS[e.target.value].name)}</b>(으)로 변경되어 보이싱을 다시 계산했습니다.`);
+        return;
+      }
+    }
+    voicingBar.hidden = true;
     fretboard.clearAllMarkers();
     updateStatusBar();
     updateInspector(null);
-    showToast(`기타 튜닝이 <b>${TUNING_PRESETS[e.target.value].name}</b>(으)로 변경되었습니다.`);
+    updateChordVerifier(false);
+    showToast(`기타 튜닝이 <b>${escapeHtml(TUNING_PRESETS[e.target.value].name)}</b>(으)로 변경되었습니다.`);
   });
 
   // 프렛 선택 옵션 동적 생성
@@ -149,7 +871,7 @@ document.addEventListener('DOMContentLoaded', () => {
     selectEndFret.appendChild(opt);
   }
 
-  // 프렛 프리셋 변경 이벤트 (예: 5~7, 10~12, 0~15 등)
+  // 프렛 프리셋 변경 이벤트
   selectFretPreset.addEventListener('change', (e) => {
     const val = e.target.value;
     if (val === 'custom') return;
@@ -227,19 +949,24 @@ document.addEventListener('DOMContentLoaded', () => {
       fretboard.title = 'A 마이너 펜타토닉 스케일 (1번 폼)';
     }
 
+    voicingBar.hidden = true;
+    fretboard.useFlats = false;
     fretboard.loadPreset(val);
     updateStatusBar();
     updateInspector(fretboard.selectedMarkerKey);
-    showToast(`<b>${inputTitle.value}</b> 프리셋을 불러왔습니다!`, 'success');
-    e.target.value = ''; // 선택 초기화
+    updateChordVerifier(false);
+    showToast(`<b>${escapeHtml(inputTitle.value)}</b> 프리셋을 불러왔습니다!`, 'success');
+    e.target.value = '';
   });
 
   // 초기화 버튼
   btnClearAll.addEventListener('click', () => {
     if (fretboard.markers.size === 0) return;
+    voicingBar.hidden = true;
     fretboard.clearAllMarkers();
     updateStatusBar();
     updateInspector(null);
+    updateChordVerifier(false);
     showToast('지판의 모든 음이 초기화되었습니다.');
   });
 
@@ -259,12 +986,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.guitarAudio) {
       const isMuted = window.guitarAudio.toggleMute();
       if (isMuted) {
-        soundIcon.textContent = '🔇';
         btnMuteToggle.innerHTML = `<span>🔇</span> 사운드 OFF`;
         btnMuteToggle.classList.add('btn-danger');
         showToast('사운드가 꺼졌습니다.');
       } else {
-        soundIcon.textContent = '🔊';
         btnMuteToggle.innerHTML = `<span>🔊</span> 사운드 ON`;
         btnMuteToggle.classList.remove('btn-danger');
         showToast('사운드가 켜졌습니다.');
@@ -307,6 +1032,7 @@ document.addEventListener('DOMContentLoaded', () => {
       fretboard.updateMarkerType(fretboard.selectedMarkerKey, 'normal');
       updateInspector(fretboard.selectedMarkerKey);
       updateStatusBar();
+      updateChordVerifier(false);
     }
   });
 
@@ -315,6 +1041,7 @@ document.addEventListener('DOMContentLoaded', () => {
       fretboard.updateMarkerType(fretboard.selectedMarkerKey, 'root');
       updateInspector(fretboard.selectedMarkerKey);
       updateStatusBar();
+      updateChordVerifier(false);
     }
   });
 
@@ -344,6 +1071,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
       updateInspector(fretboard.selectedMarkerKey);
+      updateStatusBar();
+      updateChordVerifier(false);
     });
   });
 
@@ -354,14 +1083,14 @@ document.addEventListener('DOMContentLoaded', () => {
       fretboard.deleteMarker(key);
       updateInspector(null);
       updateStatusBar();
+      updateChordVerifier(false);
       showToast('선택한 음이 삭제되었습니다.');
     }
   });
 
   // 키보드 단축키
   window.addEventListener('keydown', (e) => {
-    // 텍스트 인풋 중일 때는 단축키 비활성화
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) {
       return;
     }
 
@@ -378,8 +1107,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 최초 로드 시 C 메이저 코드 프리셋으로 보기 좋게 시작!
+  // 저장된 코드 폼 초기 로드
+  savedForms = loadSavedFormsFromStorage();
+  renderSavedForms();
+
+  // 최초 로드 시 C 메이저 코드 프리셋으로 보기 좋게 시작
   fretboard.loadPreset('c_major_chord');
   updateStatusBar();
   updateInspector('4_3'); // 5번줄 3프렛 (C3 루트음) 기본 선택
+  updateChordVerifier(false);
 });

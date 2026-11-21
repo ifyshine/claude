@@ -25,6 +25,9 @@
       <button id="btnMuteToggle" class="btn" title="사운드 켜기/끄기">
         <span id="soundIcon">🔊</span> 사운드 ON
       </button>
+      <button id="btnQuickSaveForm" class="btn btn-save" title="현재 지판의 코드 폼을 내 코드북에 바로 저장합니다">
+        <span>⭐</span> 폼 저장
+      </button>
       <button id="btnCopyClipboard" class="btn btn-clipboard" title="지판 다이어그램을 클립보드에 고화질 이미지로 복사합니다 (단축키: Cmd/Ctrl+C)">
         <span>📋</span> 클립보드 복사
       </button>
@@ -36,6 +39,62 @@
 
   <!-- 메인 워크스페이스 -->
   <main class="main-content">
+    <!-- 기능 2: 코드 검색 & 지판 표시 바 -->
+    <section class="chord-search-card" aria-label="코드 검색">
+      <div class="chord-search-top">
+        <form id="chordSearchForm" class="chord-search-form" autocomplete="off">
+          <label for="inputChordSearch" class="sr-only">코드명 검색</label>
+          <div class="search-input-wrap">
+            <span class="search-icon" aria-hidden="true">🔎</span>
+            <input
+              type="search"
+              id="inputChordSearch"
+              placeholder="코드 검색 (예: C, Am7, Fmaj7, D/F#, F#m7b5, Bbadd9, E7#9...)"
+              aria-autocomplete="list"
+              aria-controls="chordSuggestionList"
+              aria-expanded="false"
+            >
+            <div id="chordSuggestionList" class="suggestion-dropdown" role="listbox" hidden></div>
+          </div>
+          <button type="submit" class="btn btn-primary">지판에 표시</button>
+        </form>
+
+        <div class="quick-chords-row" aria-label="자주 찾는 코드">
+          <span class="quick-label">추천:</span>
+          <button type="button" class="quick-chord-chip" data-chord="C">C</button>
+          <button type="button" class="quick-chord-chip" data-chord="G">G</button>
+          <button type="button" class="quick-chord-chip" data-chord="Am7">Am7</button>
+          <button type="button" class="quick-chord-chip" data-chord="Fmaj7">Fmaj7</button>
+          <button type="button" class="quick-chord-chip" data-chord="D7">D7</button>
+          <button type="button" class="quick-chord-chip" data-chord="Dm9">Dm9</button>
+          <button type="button" class="quick-chord-chip" data-chord="Gsus4">Gsus4</button>
+          <button type="button" class="quick-chord-chip" data-chord="D/F#">D/F#</button>
+          <button type="button" class="quick-chord-chip" data-chord="F#m7b5">F#m7b5</button>
+          <button type="button" class="quick-chord-chip" data-chord="E7#9">E7#9</button>
+        </div>
+      </div>
+
+      <!-- 검색 결과 보이싱 전환 바 -->
+      <div id="voicingBar" class="voicing-bar" hidden>
+        <div class="voicing-meta">
+          <span id="voicingChordBadge" class="voicing-chord-badge">Cmaj7</span>
+          <div>
+            <div id="voicingChordKr" class="voicing-chord-kr">C 메이저 7th</div>
+            <div class="voicing-sub">
+              <span id="voicingPositionText">포지션 1 / 5 · 오픈 폼</span>
+              <span class="voicing-dot">·</span>
+              <code id="voicingTabText" class="tab-code">x 3 2 0 0 0</code>
+            </div>
+          </div>
+        </div>
+        <div class="voicing-controls">
+          <button type="button" id="btnPrevVoicing" class="btn btn-sm">◀ 이전 폼</button>
+          <button type="button" id="btnNextVoicing" class="btn btn-sm">다음 폼 ▶</button>
+          <button type="button" id="btnSaveSearchedVoicing" class="btn btn-sm btn-save">⭐ 이 폼 저장</button>
+        </div>
+      </div>
+    </section>
+
     <!-- 상단 컨트롤 툴바 -->
     <section class="toolbar-card">
       <div class="toolbar-group" style="flex: 1; min-width: 280px;">
@@ -179,6 +238,73 @@
       </div>
     </section>
 
+    <!-- 기능 3: 실시간 코드 검증 패널 -->
+    <section class="verifier-card" id="chordVerifierCard" aria-label="코드 검증기">
+      <div class="section-header">
+        <div class="section-title-group">
+          <h2 class="section-title">🧪 코드 검증 (Chord Verifier)</h2>
+          <span id="verifierStatusBadge" class="status-pill status-neutral">대기 중</span>
+        </div>
+        <div class="verifier-header-actions">
+          <button type="button" id="btnRunVerify" class="btn btn-sm" title="현재 지판에 찍힌 음을 다시 분석합니다">
+            <span>🔍</span> 코드 검증
+          </button>
+        </div>
+      </div>
+
+      <div class="verifier-main">
+        <div class="verifier-verdict-box">
+          <div id="verifierPrimarySymbol" class="verifier-symbol">—</div>
+          <div class="verifier-copy">
+            <div id="verifierVerdictTitle" class="verifier-title">음을 선택해 주세요</div>
+            <p id="verifierVerdictDesc" class="verifier-desc">지판에 서로 다른 음을 2개 이상 찍으면 코드 성립 여부와 코드명을 자동으로 분석합니다.</p>
+            <div class="verifier-meta-row">
+              <div id="verifierBreakdown" class="breakdown-pills"></div>
+              <span id="verifierPlayability" class="playability-tag" hidden></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="verifierActions" class="verifier-actions" hidden>
+          <button type="button" id="btnApplyChordTitle" class="btn btn-sm">📝 제목에 적용</button>
+          <button type="button" id="btnAutoSetRoot" class="btn btn-sm">★ 루트음 자동 지정</button>
+          <button type="button" id="btnSaveVerifiedForm" class="btn btn-sm btn-save">⭐ 이 코드 폼 저장</button>
+        </div>
+      </div>
+
+      <div id="verifierExtras" class="verifier-extras" hidden>
+        <span id="verifierExtrasLabel" class="extras-label">다른 해석:</span>
+        <div id="verifierExtrasList" class="extras-list"></div>
+      </div>
+    </section>
+
+    <!-- 기능 1: 내가 저장한 코드 폼 -->
+    <section class="saved-forms-card" id="savedFormsCard" aria-label="저장된 코드 폼">
+      <div class="section-header">
+        <div class="section-title-group">
+          <h2 class="section-title">📚 저장된 코드 폼</h2>
+          <span id="savedFormsCount" class="count-badge">0</span>
+        </div>
+
+        <form id="saveFormForm" class="save-form-inline" autocomplete="off">
+          <label for="inputSaveFormName" class="sr-only">저장할 코드 폼 이름</label>
+          <input
+            type="text"
+            id="inputSaveFormName"
+            placeholder="저장할 폼 이름 (비워두면 현재 제목/코드명 사용)"
+            maxlength="40"
+          >
+          <button type="submit" class="btn btn-save">⭐ 현재 폼 저장</button>
+        </form>
+      </div>
+
+      <div id="savedFormsGrid" class="saved-forms-grid">
+        <div class="saved-empty-state">
+          아직 저장된 코드 폼이 없습니다. 지판에 원하는 운지를 찍은 뒤 <strong>⭐ 현재 폼 저장</strong>을 눌러 나만의 코드북을 만들어 보세요!
+        </div>
+      </div>
+    </section>
+
     <!-- 하단 분석 및 상태 바 -->
     <footer class="status-bar">
       <div class="note-collection">
@@ -199,6 +325,7 @@
   <!-- 스크립트 연결 -->
   <script src="audio.js"></script>
   <script src="fretboard.js"></script>
+  <script src="chords.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -18,6 +18,7 @@ git_test/
     ├── style.css
     ├── audio.js
     ├── fretboard.js
+    ├── chords.js
     └── app.js
 ```
 
@@ -42,8 +43,10 @@ git_test/
 ### 3. 🎸 기타 지판 스튜디오 (Guitar Fretboard Studio)
 - **위치**: [`guitar-fretboard/index.html`](guitar-fretboard/index.html)
 - **주요 기능**:
+  - 코드 검색(`C`, `Am7`, `Fmaj7`, `D/F#`, `F#m7b5` 등) 및 여러 프렛 포지션 보이싱 전환
+  - 지판에 찍은 음의 코드 성립 여부·코드명·전위·구성음 도수 실시간 검증
+  - 사용자 커스텀 코드 폼 저장·불러오기·미리듣기 (`localStorage`)
   - 클릭으로 음 생성, 루트음 지정, Web Audio API 기타 사운드 & 전체 스트럼 연주
-  - 다양한 튜닝, 프렛 구간 프리셋/직접 지정, 목재 테마 및 음명/도수/커스텀 라벨 표시
   - 고화질 PNG 이미지 저장 및 클립보드 복사 지원
 
 ---
