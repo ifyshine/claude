@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>기타 지판 다이어그램 스튜디오 | Guitar Fretboard Studio</title>
   <meta name="description" content="클릭으로 기타 음을 확인하고 루트음을 지정하며, 이미지로 다운로드하거나 클립보드로 복사할 수 있는 스마트 기타 지판 연습 도구">
-  <link rel="stylesheet" href="style.css?v=20261203-6">
+  <link rel="stylesheet" href="style.css?v=20261203-7">
 </head>
 <body>
   <!-- 상단 네비게이션 헤더 -->
@@ -187,6 +187,22 @@
             <button type="button" class="seg-btn active" id="btnTypeNormal">일반 구성음</button>
             <button type="button" class="seg-btn" id="btnTypeRoot" style="color: #fca5a5;">★ 루트음 (Root)</button>
           </div>
+
+          <!-- 빠른 표기 칩 (도수 / 운지 손가락 번호) -->
+          <div class="chips-row">
+            <span class="chips-label">빠른 표기:</span>
+            <button type="button" class="chip-btn" data-text="R">R</button>
+            <button type="button" class="chip-btn" data-text="b3">b3</button>
+            <button type="button" class="chip-btn" data-text="3">3</button>
+            <button type="button" class="chip-btn" data-text="5">5</button>
+            <button type="button" class="chip-btn" data-text="b7">b7</button>
+            <button type="button" class="chip-btn" data-text="1">1번손</button>
+            <button type="button" class="chip-btn" data-text="2">2번손</button>
+            <button type="button" class="chip-btn" data-text="3">3번손</button>
+            <button type="button" class="chip-btn" data-text="4">4번손</button>
+            <button type="button" class="chip-btn" data-text="T">엄지(T)</button>
+            <button type="button" class="chip-btn chip-reset" data-reset="true">기본음 복원</button>
+          </div>
         </div>
       </section>
     </div>
@@ -367,11 +383,11 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- 스크립트 연결 -->
-  <script src="../firebase-config.js?v=20261203-6"></script>
-  <script src="../firebase-sync.js?v=20261203-6"></script>
-  <script src="audio.js?v=20261203-6"></script>
-  <script src="fretboard.js?v=20261203-6"></script>
-  <script src="chords.js?v=20261203-6"></script>
-  <script src="app.js?v=20261203-6"></script>
+  <script src="../firebase-config.js?v=20261203-7"></script>
+  <script src="../firebase-sync.js?v=20261203-7"></script>
+  <script src="audio.js?v=20261203-7"></script>
+  <script src="fretboard.js?v=20261203-7"></script>
+  <script src="chords.js?v=20261203-7"></script>
+  <script src="app.js?v=20261203-7"></script>
 </body>
 </html>

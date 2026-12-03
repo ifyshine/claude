@@ -894,12 +894,12 @@ class FretboardEngine {
 
       let displayText = marker.noteName;
 
-      if (this.displayMode === 'notes') {
-        displayText = marker.noteName;
+      if (customText && customText.length > 0) {
+        displayText = customText;
       } else if (this.displayMode === 'intervals') {
         displayText = isRoot ? 'R' : (this.getIntervalString(midi) || marker.noteName);
-      } else if (this.displayMode === 'custom') {
-        displayText = (customText && customText.length > 0) ? customText : marker.noteName;
+      } else {
+        displayText = marker.noteName;
       }
 
       this.drawMarkerBadge(ctx, x, y, displayText, {

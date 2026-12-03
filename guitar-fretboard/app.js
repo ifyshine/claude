@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const inspectorFreq = document.getElementById('inspectorFreq');
   const btnTypeNormal = document.getElementById('btnTypeNormal');
   const btnTypeRoot = document.getElementById('btnTypeRoot');
+  const chipButtons = document.querySelectorAll('.chip-btn');
   const btnDeleteSelected = document.getElementById('btnDeleteSelectedMarker');
 
   // 하단 상태 표시
@@ -199,7 +200,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const isRoot = marker.type === 'root';
     let badgeText = marker.noteName;
-    if (fretboard.displayMode === 'intervals') {
+    if (marker.customText && marker.customText.length > 0) {
+      badgeText = marker.customText;
+    } else if (fretboard.displayMode === 'intervals') {
       badgeText = isRoot ? 'R' : (fretboard.getIntervalString(marker.midi) || marker.noteName);
     }
     inspectorBadge.textContent = badgeText;
@@ -207,6 +210,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     btnTypeNormal.classList.toggle('active', !isRoot);
     btnTypeRoot.classList.toggle('active', isRoot);
+
+    chipButtons.forEach((chip) => {
+      if (chip.dataset.reset) {
+        chip.classList.remove('active');
+      } else {
+        chip.classList.toggle('active', Boolean(marker.customText) && marker.customText === chip.dataset.text);
+      }
+    });
   }
 
   // 상태 바 요약 갱신
@@ -1393,6 +1404,26 @@ document.addEventListener('DOMContentLoaded', () => {
       updateStatusBar();
       updateChordVerifier(false);
     }
+  });
+
+  // 인스펙터: 빠른 표기 칩
+  chipButtons.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (!fretboard.selectedMarkerKey) return;
+
+      if (chip.dataset.reset) {
+        fretboard.updateMarkerText(fretboard.selectedMarkerKey, '');
+      } else {
+        const text = chip.dataset.text;
+        fretboard.updateMarkerText(fretboard.selectedMarkerKey, text);
+        if (text === 'R') {
+          fretboard.updateMarkerType(fretboard.selectedMarkerKey, 'root');
+        }
+      }
+      updateInspector(fretboard.selectedMarkerKey);
+      updateStatusBar();
+      updateChordVerifier(false);
+    });
   });
 
   // 인스펙터: 개별 삭제
