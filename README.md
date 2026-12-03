@@ -8,6 +8,7 @@
 git_test/
 ├── index.html            # 프로젝트 통합 메인 대시보드 포털
 ├── firebase-config.js    # ☁️ Firebase 공유 설정 파일
+├── firebase-sync.js      # ☁️ Firebase 공용 실시간 동기화 헬퍼
 ├── FIREBASE_SETUP.md     # ☁️ Firebase 클라우드 동기화 설정 가이드
 ├── pomodoro/             # 🍅 뽀모도로 타이머 & 투두 앱
 │   ├── index.html
@@ -34,6 +35,7 @@ git_test/
   - 25분 집중, 5분/15분 휴식 몰입 타이머 (원형 SVG 애니메이션)
   - 웹 오디오 API 알림음 및 브라우저 팝업 알림
   - 할 일(Todo) 목록 작성, 뽀모도로 목표 🎯 지정 및 예상/완료 카운터
+  - Firebase(Google 로그인 + Firestore) 기반 할 일·설정·통계 실시간 기기 동기화
 
 ### 2. 🍱 MenuPicker (오늘 뭐 먹지? 랜덤 메뉴 추천기)
 - **위치**: [`menu-picker/index.html`](menu-picker/index.html)
@@ -49,7 +51,7 @@ git_test/
   - 코드 검색(`C`, `Am7`, `Fmaj7`, `D/F#`, `F#m7b5` 등) 및 여러 프렛 포지션 보이싱 전환
   - **키(Key) & 스케일 2옥타브 피아노 건반 뷰어** (12키 × 11스케일/모드, 조표, 피아노 사운드 연주, 다이아토닉 코드 클릭 연동, 기타 지판 음 동시 오버레이)
   - 지판에 찍은 음의 코드 성립 여부·코드명·전위·구성음 도수 실시간 검증
-  - 사용자 커스텀 코드 폼 저장·불러오기·미리듣기 (`localStorage`)
+  - 사용자 커스텀 코드 폼 저장·불러오기·미리듣기 (`localStorage` + Firebase 실시간 기기 동기화)
   - 클릭으로 음 생성, 루트음 지정, Web Audio API 기타 사운드 & 전체 스트럼 연주
   - 고화질 PNG 이미지 저장 및 클립보드 복사 지원
 

@@ -69,6 +69,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const verifierExtrasLabel = document.getElementById('verifierExtrasLabel');
   const verifierExtrasList = document.getElementById('verifierExtrasList');
 
+  // 클라우드 동기화 DOM 요소
+  const syncStatusDot = document.getElementById('syncStatusDot');
+  const syncStatusText = document.getElementById('syncStatusText');
+  const btnCloudAuth = document.getElementById('btnCloudAuth');
+  const btnCloudAuthLabel = document.getElementById('btnCloudAuthLabel');
+
   // 기능 1: 저장된 코드 폼 DOM 요소
   const saveFormForm = document.getElementById('saveFormForm');
   const inputSaveFormName = document.getElementById('inputSaveFormName');
@@ -100,6 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentVerification = null;
   let activeVerifiedCandidate = null;
   let savedForms = [];
+  let cloudSync = null;
 
   let pianoState = {
     rootPc: 0, // C
@@ -893,6 +900,51 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error('localStorage 저장 실패:', err);
       showToast('⚠️ 브라우저 저장 공간 문제로 코드 폼을 저장하지 못했습니다.');
     }
+
+    if (cloudSync && typeof cloudSync.push === 'function') {
+      cloudSync.push({ savedForms });
+    }
+  }
+
+  async function initCloudSync() {
+    if (typeof window.createFirebaseAppSync !== 'function') return;
+
+    cloudSync = await window.createFirebaseAppSync({
+      appId: 'guitar-fretboard',
+      onStatusChange(state, text) {
+        if (syncStatusDot) syncStatusDot.className = `sync-dot dot-${state}`;
+        if (syncStatusText) syncStatusText.textContent = text;
+      },
+      onAuthChange(user) {
+        if (!btnCloudAuthLabel || !btnCloudAuth) return;
+        if (user) {
+          const shortName = user.displayName ? user.displayName.split(' ')[0] : '내 계정';
+          btnCloudAuthLabel.textContent = `${shortName} · 로그아웃`;
+          btnCloudAuth.title = `${user.email || user.displayName} 로그아웃`;
+        } else {
+          btnCloudAuthLabel.textContent = 'Google 로그인';
+          btnCloudAuth.title = 'Google 계정으로 저장된 코드 폼 실시간 동기화';
+        }
+      },
+      onRemoteData(data) {
+        if (data && Array.isArray(data.savedForms)) {
+          savedForms = data.savedForms;
+          try {
+            localStorage.setItem(SAVED_FORMS_STORAGE_KEY, JSON.stringify(savedForms));
+          } catch (err) {}
+          renderSavedForms();
+        }
+      },
+      getLocalPayload() {
+        return { savedForms };
+      }
+    });
+
+    if (btnCloudAuth) {
+      btnCloudAuth.addEventListener('click', () => {
+        if (cloudSync) cloudSync.toggleAuth();
+      });
+    }
   }
 
   function previewSavedFormAudio(form) {
@@ -1418,9 +1470,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 저장된 코드 폼 초기 로드
+  // 저장된 코드 폼 초기 로드 & Firebase 클라우드 동기화 시작
   savedForms = loadSavedFormsFromStorage();
   renderSavedForms();
+  initCloudSync();
 
   // 피아노 키/스케일 뷰어 초기화
   initPianoScaleControls();

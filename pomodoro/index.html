@@ -66,6 +66,10 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
+  <!-- Shared Firebase Config & Sync Helper -->
+  <script src="../firebase-config.js"></script>
+  <script src="../firebase-sync.js"></script>
+
   <style>
     /* Custom Scrollbar */
     ::-webkit-scrollbar {
@@ -139,7 +143,19 @@
       </div>
 
       <!-- Action Tools -->
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap justify-end">
+        <!-- Cloud Sync / Google Auth Controls -->
+        <div id="cloud-sync-controls" class="flex items-center gap-1.5">
+          <span id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="sync-status-text">로컬 저장</span>
+          </span>
+          <button id="btn-cloud-auth" type="button" title="Google 계정으로 할 일·통계 실시간 동기화" class="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-900/90 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-slate-800 shadow-sm border border-slate-200/80 dark:border-slate-700 transition-all flex items-center gap-1.5">
+            <i data-lucide="cloud" class="w-4 h-4 text-sky-500"></i>
+            <span id="btn-cloud-auth-label">Google 로그인</span>
+          </button>
+        </div>
+
         <!-- Menu Picker Shortcut Link -->
         <a href="../menu-picker/index.html" title="오늘 뭐 먹지? 메뉴 추천기" class="px-3 py-2 rounded-xl bg-white/80 dark:bg-slate-900/80 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 shadow-sm border border-slate-200/60 dark:border-slate-800 transition-all flex items-center gap-1.5">
           <span class="text-base">🍱</span>
@@ -576,6 +592,8 @@
       }
     }
 
+    let pomodoroCloudSync = null;
+
     function saveStorage() {
       try {
         localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
@@ -583,6 +601,10 @@
         localStorage.setItem(STORAGE_KEY_TODOS, JSON.stringify(todos));
       } catch (e) {
         console.error('Failed to save LocalStorage', e);
+      }
+
+      if (pomodoroCloudSync && typeof pomodoroCloudSync.push === 'function') {
+        pomodoroCloudSync.push({ todos, settings, stats });
       }
     }
 
@@ -1035,6 +1057,77 @@
       renderTodos();
     });
 
+    // --- Cloud Sync (Firebase Auth + Firestore) ---
+    const elSyncStatusDot = document.getElementById('sync-status-dot');
+    const elSyncStatusText = document.getElementById('sync-status-text');
+    const elBtnCloudAuth = document.getElementById('btn-cloud-auth');
+    const elBtnCloudAuthLabel = document.getElementById('btn-cloud-auth-label');
+
+    async function initCloudSync() {
+      if (typeof window.createFirebaseAppSync !== 'function') return;
+
+      const dotColors = {
+        local: 'bg-slate-400',
+        syncing: 'bg-amber-400 animate-pulse',
+        synced: 'bg-emerald-500',
+        error: 'bg-rose-500'
+      };
+
+      pomodoroCloudSync = await window.createFirebaseAppSync({
+        appId: 'pomodoro',
+        onStatusChange(state, text) {
+          if (elSyncStatusDot) elSyncStatusDot.className = `w-2 h-2 rounded-full ${dotColors[state] || 'bg-slate-400'}`;
+          if (elSyncStatusText) elSyncStatusText.textContent = text;
+        },
+        onAuthChange(user) {
+          if (!elBtnCloudAuthLabel || !elBtnCloudAuth) return;
+          if (user) {
+            const shortName = user.displayName ? user.displayName.split(' ')[0] : '내 계정';
+            elBtnCloudAuthLabel.textContent = `${shortName} · 로그아웃`;
+            elBtnCloudAuth.title = `${user.email || user.displayName} 로그아웃`;
+          } else {
+            elBtnCloudAuthLabel.textContent = 'Google 로그인';
+            elBtnCloudAuth.title = 'Google 계정으로 할 일·통계 실시간 동기화';
+          }
+        },
+        onRemoteData(data) {
+          if (!data) return;
+          if (Array.isArray(data.todos)) {
+            todos = data.todos;
+          }
+          if (data.settings && typeof data.settings === 'object') {
+            settings = { ...settings, ...data.settings };
+            elIconSoundOn.classList.toggle('hidden', !settings.soundEnabled);
+            elIconSoundOff.classList.toggle('hidden', settings.soundEnabled);
+            if (!timerState.isRunning && timerState.timeLeft === timerState.totalDuration) {
+              setTimerMode(timerState.mode);
+            }
+          }
+          if (data.stats && data.stats.lastDate === new Date().toDateString()) {
+            stats = { ...stats, ...data.stats };
+          }
+
+          try {
+            localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+            localStorage.setItem(STORAGE_KEY_STATS, JSON.stringify(stats));
+            localStorage.setItem(STORAGE_KEY_TODOS, JSON.stringify(todos));
+          } catch (e) {}
+
+          renderStats();
+          renderTodos();
+        },
+        getLocalPayload() {
+          return { todos, settings, stats };
+        }
+      });
+
+      if (elBtnCloudAuth) {
+        elBtnCloudAuth.addEventListener('click', () => {
+          if (pomodoroCloudSync) pomodoroCloudSync.toggleAuth();
+        });
+      }
+    }
+
     // --- App Init ---
     function initApp() {
       initTheme();
@@ -1043,6 +1136,7 @@
       renderStats();
       renderTodos();
       if (window.lucide) lucide.createIcons();
+      initCloudSync();
     }
 
     document.addEventListener('DOMContentLoaded', initApp);
