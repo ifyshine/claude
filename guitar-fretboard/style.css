@@ -1080,9 +1080,15 @@ body {
 }
 
 .scale-note-chip.is-root {
-  background: rgba(244, 63, 94, 0.24);
-  border-color: rgba(251, 113, 133, 0.75);
+  background: rgba(244, 63, 94, 0.28);
+  border-color: rgba(251, 113, 133, 0.85);
   color: #ffe4e6;
+}
+
+.scale-note-chip.is-triad {
+  background: rgba(249, 115, 22, 0.26);
+  border-color: rgba(251, 146, 60, 0.85);
+  color: #ffedd5;
 }
 
 .scale-note-chip .deg {
@@ -1173,14 +1179,26 @@ body {
   pointer-events: none;
 }
 
-/* 흰 건반 루트음 형광펜 스트로크 (형광 코랄 레드) */
+/* 흰 건반 3·5도 화음 톤 형광펜 스트로크 (형광 주황) */
+.piano-key.white-key.is-triad {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(124, 45, 18, 0.45);
+}
+
+.piano-key.white-key.is-triad::before {
+  background: linear-gradient(135deg, rgba(251, 146, 60, 0.96) 0%, rgba(234, 88, 12, 0.98) 100%);
+  box-shadow: 0 2px 12px rgba(249, 115, 22, 0.48), inset 0 0 0 1.5px rgba(255, 237, 213, 0.75);
+}
+
+/* 흰 건반 루트음(1도) 형광펜 스트로크 (형광 코랄 레드) */
 .piano-key.white-key.is-root {
   color: #ffffff;
+  text-shadow: 0 1px 2px rgba(136, 19, 55, 0.45);
 }
 
 .piano-key.white-key.is-root::before {
   background: linear-gradient(135deg, rgba(251, 113, 133, 0.96) 0%, rgba(239, 68, 68, 0.98) 100%);
-  box-shadow: 0 2px 12px rgba(244, 63, 94, 0.5), inset 0 0 0 1.5px rgba(254, 240, 138, 0.75);
+  box-shadow: 0 2px 12px rgba(244, 63, 94, 0.5), inset 0 0 0 1.5px rgba(254, 240, 138, 0.85);
 }
 
 /* 검은 건반 (깊은 블랙 베이스 유지 + 하단부 형광펜 마킹) */
@@ -1224,14 +1242,26 @@ body {
   pointer-events: none;
 }
 
-/* 검은 건반 루트음 형광펜 스트로크 (형광 코랄 레드) */
+/* 검은 건반 3·5도 화음 톤 형광펜 스트로크 (형광 주황) */
+.piano-key.black-key.is-triad {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(124, 45, 18, 0.5);
+}
+
+.piano-key.black-key.is-triad::before {
+  background: linear-gradient(135deg, #fb923c 0%, #ea580c 100%);
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.65), inset 0 0 0 1.5px rgba(255, 237, 213, 0.78);
+}
+
+/* 검은 건반 루트음(1도) 형광펜 스트로크 (형광 코랄 레드) */
 .piano-key.black-key.is-root {
   color: #ffffff;
+  text-shadow: 0 1px 2px rgba(136, 19, 55, 0.5);
 }
 
 .piano-key.black-key.is-root::before {
   background: linear-gradient(135deg, #fb7185 0%, #ef4444 100%);
-  box-shadow: 0 0 14px rgba(244, 63, 94, 0.65), inset 0 0 0 1.5px rgba(254, 240, 138, 0.8);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.65), inset 0 0 0 1.5px rgba(254, 240, 138, 0.85);
 }
 
 /* 눌림/연주 애니메이션 */
@@ -1266,8 +1296,15 @@ body {
 }
 
 .piano-key.is-root .piano-key-degree {
-  background: rgba(254, 240, 138, 0.95);
+  background: rgba(254, 240, 138, 0.96);
   color: #881337;
+  text-shadow: none;
+}
+
+.piano-key.is-triad .piano-key-degree {
+  background: rgba(255, 255, 255, 0.95);
+  color: #9a3412;
+  text-shadow: none;
 }
 
 .piano-key-note {
@@ -1339,6 +1376,11 @@ body {
 .swatch-root {
   background: linear-gradient(135deg, #fb7185, #ef4444);
   border: 1.5px solid #fef08a;
+}
+
+.swatch-triad {
+  background: linear-gradient(135deg, #fb923c, #ea580c);
+  border: 1.5px solid #ffedd5;
 }
 
 .swatch-scale {

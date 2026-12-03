@@ -292,19 +292,23 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.toggle('active', Number(btn.dataset.pc) === pianoState.rootPc);
     });
 
+    const isTriadThirdOrFifth = (n) => !n.isRoot && (n.degree === '3' || n.degree === 'b3' || n.degree === '5');
+
     // 구성음 칩 렌더링
     pianoScaleNotesList.innerHTML = '';
     for (const n of info.notes) {
+      const isTriad = isTriadThirdOrFifth(n);
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = `scale-note-chip${n.isRoot ? ' is-root' : ''}`;
-      chip.title = `${n.name} (${n.degree}) 소리 듣기`;
+      chip.className = `scale-note-chip${n.isRoot ? ' is-root' : (isTriad ? ' is-triad' : '')}`;
+      const degLabel = n.isRoot ? '1(R)' : n.degree;
+      chip.title = `${n.name} (${degLabel}${n.isRoot || isTriad ? ' · 1-3-5 코드 톤' : ''}) 소리 듣기`;
 
       const nameSpan = document.createElement('span');
       nameSpan.textContent = n.name;
       const degSpan = document.createElement('span');
       degSpan.className = 'deg';
-      degSpan.textContent = n.degree;
+      degSpan.textContent = degLabel;
 
       chip.appendChild(nameSpan);
       chip.appendChild(degSpan);
@@ -331,6 +335,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const scaleNote = info.pcMap.get(pc) || null;
       const noteName = scaleNote ? scaleNote.name : ChordEngine.pcToName(pc, info.preferFlats);
       const isOnFretboard = activeFretPcs.has(pc);
+      const isTriad = scaleNote ? isTriadThirdOrFifth(scaleNote) : false;
 
       const keyBtn = document.createElement('button');
       keyBtn.type = 'button';
@@ -340,11 +345,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (scaleNote) {
         keyBtn.classList.add('in-scale');
         if (scaleNote.isRoot) keyBtn.classList.add('is-root');
+        else if (isTriad) keyBtn.classList.add('is-triad');
       }
+
+      const keyDegText = scaleNote
+        ? (scaleNote.isRoot ? (isBlack ? '1R' : '1(R)') : scaleNote.degree)
+        : '';
 
       keyBtn.setAttribute(
         'aria-label',
-        `${noteName}${octave}${scaleNote ? ` (${scaleNote.degree}, 키 구성음)` : ''}`
+        `${noteName}${octave}${scaleNote ? ` (${keyDegText}${scaleNote.isRoot || isTriad ? ', 1-3-5 화음 구성음' : ', 키 구성음'})` : ''}`
       );
 
       if (isBlack) {
@@ -362,11 +372,11 @@ document.addEventListener('DOMContentLoaded', () => {
         keyBtn.appendChild(dot);
       }
 
-      // 구성음 도수 뱃지
+      // 구성음 도수 뱃지 (1도: 1(R), 3·5도: 강조 뱃지, 그 외: 도수)
       if (scaleNote) {
         const degEl = document.createElement('span');
         degEl.className = 'piano-key-degree';
-        degEl.textContent = scaleNote.degree;
+        degEl.textContent = keyDegText;
         keyBtn.appendChild(degEl);
       }
 
