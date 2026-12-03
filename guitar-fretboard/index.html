@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>기타 지판 다이어그램 스튜디오 | Guitar Fretboard Studio</title>
   <meta name="description" content="클릭으로 기타 음을 확인하고 루트음을 지정하며, 이미지로 다운로드하거나 클립보드로 복사할 수 있는 스마트 기타 지판 연습 도구">
-  <link rel="stylesheet" href="style.css?v=20261203-11">
+  <link rel="stylesheet" href="style.css?v=20261203-12">
 </head>
 <body>
   <!-- 상단 네비게이션 헤더 -->
@@ -154,10 +154,14 @@
           <button type="button" class="seg-btn" data-input-mode="scale">스케일 (다중)</button>
         </div>
 
-        <!-- 지판 위 스케일 가이드 오버레이 토글 -->
-        <button type="button" id="btnScaleGuideToggle" class="btn btn-sm btn-scale-guide" title="아래 피아노에서 선택한 키·스케일 구성음을 지판 배경에 반투명 가이드로 함께 표시합니다">
-          <span>🎹</span> <span id="scaleGuideLabel">스케일 가이드</span>
-        </button>
+        <!-- 지판 위 스케일 가이드 오버레이 컨트롤 (켜기/끄기 + 키/스케일 바로 선택) -->
+        <div class="scale-guide-picker" id="scaleGuidePicker" title="선택한 키·스케일 구성음을 지판 배경에 반투명 가이드로 표시합니다">
+          <button type="button" id="btnScaleGuideToggle" class="scale-guide-toggle-btn">
+            <span>🎹</span> <span id="scaleGuideLabel">스케일 가이드</span>
+          </button>
+          <select id="selectGuideKey" class="guide-select" aria-label="스케일 가이드 키 선택" title="스케일 가이드 키(Key) 선택"></select>
+          <select id="selectGuideScale" class="guide-select" aria-label="스케일 가이드 종류 선택" title="스케일 종류 선택"></select>
+        </div>
 
         <!-- 전체 초기화 -->
         <button id="btnClearAll" class="btn btn-sm btn-danger" title="모든 마커와 ✕ 뮤트를 지웁니다">
@@ -346,11 +350,11 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- 스크립트 연결 -->
-  <script src="../firebase-config.js?v=20261203-11"></script>
-  <script src="../firebase-sync.js?v=20261203-11"></script>
-  <script src="audio.js?v=20261203-11"></script>
-  <script src="fretboard.js?v=20261203-11"></script>
-  <script src="chords.js?v=20261203-11"></script>
-  <script src="app.js?v=20261203-11"></script>
+  <script src="../firebase-config.js?v=20261203-12"></script>
+  <script src="../firebase-sync.js?v=20261203-12"></script>
+  <script src="audio.js?v=20261203-12"></script>
+  <script src="fretboard.js?v=20261203-12"></script>
+  <script src="chords.js?v=20261203-12"></script>
+  <script src="app.js?v=20261203-12"></script>
 </body>
 </html>

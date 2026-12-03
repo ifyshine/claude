@@ -21,8 +21,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnDownloadImage = document.getElementById('btnDownloadImage');
   const displayModeButtons = document.querySelectorAll('#displayModeControl .seg-btn');
   const inputModeButtons = document.querySelectorAll('#inputModeControl .seg-btn');
+  const scaleGuidePicker = document.getElementById('scaleGuidePicker');
   const btnScaleGuideToggle = document.getElementById('btnScaleGuideToggle');
   const scaleGuideLabel = document.getElementById('scaleGuideLabel');
+  const selectGuideKey = document.getElementById('selectGuideKey');
+  const selectGuideScale = document.getElementById('selectGuideScale');
 
   // 하단 상태 표시
   const activeNotesList = document.getElementById('activeNotesList');
@@ -209,18 +212,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 지판 배경 스케일 가이드 동기화
+  // 지판 배경 스케일 가이드 동기화 (상단 툴바 + 피아노 양방향 연동)
   function syncScaleGuideOverlay() {
     if (!ChordEngine) return;
     const info = ChordEngine.getScaleInfo(pianoState.rootPc, pianoState.scaleId);
 
-    if (btnScaleGuideToggle) {
-      btnScaleGuideToggle.classList.toggle('is-on', pianoState.showScaleGuide);
+    if (scaleGuidePicker) {
+      scaleGuidePicker.classList.toggle('is-on', pianoState.showScaleGuide);
     }
     if (scaleGuideLabel) {
-      scaleGuideLabel.textContent = pianoState.showScaleGuide
-        ? `${info.title} 가이드 ON`
-        : '스케일 가이드';
+      scaleGuideLabel.textContent = pianoState.showScaleGuide ? '가이드 ON' : '스케일 가이드';
+    }
+    if (selectGuideKey) {
+      selectGuideKey.value = String(pianoState.rootPc);
+    }
+    if (selectGuideScale) {
+      selectGuideScale.value = pianoState.scaleId;
     }
 
     fretboard.setScaleOverlay(pianoState.showScaleGuide ? info : null);
@@ -421,14 +428,51 @@ document.addEventListener('DOMContentLoaded', () => {
       diatonicChordsWrap.hidden = true;
     }
 
-    // 지판 배경 스케일 가이드가 켜져 있으면 함께 실시간 갱신
-    if (pianoState.showScaleGuide) {
-      syncScaleGuideOverlay();
-    }
+    // 지판 배경 스케일 가이드 및 상단 드롭다운 실시간 동기화
+    syncScaleGuideOverlay();
   }
 
   function initPianoScaleControls() {
     if (!ChordEngine) return;
+
+    // 상단 툴바 스케일 가이드 키/스케일 드롭다운 초기화
+    if (selectGuideKey) {
+      selectGuideKey.innerHTML = '';
+      for (const opt of ChordEngine.KEY_OPTIONS) {
+        const option = document.createElement('option');
+        option.value = String(opt.pc);
+        option.textContent = opt.altLabel ? `${opt.label} (${opt.altLabel})` : opt.label;
+        selectGuideKey.appendChild(option);
+      }
+      selectGuideKey.value = String(pianoState.rootPc);
+      selectGuideKey.addEventListener('change', (e) => {
+        stopPianoScalePlayback();
+        pianoState.rootPc = parseInt(e.target.value, 10);
+        pianoState.showScaleGuide = true;
+        renderPianoKeyboard();
+        const info = ChordEngine.getScaleInfo(pianoState.rootPc, pianoState.scaleId);
+        showToast(`🎹 스케일 가이드: <b>${escapeHtml(info.title)}</b>`, 'success');
+      });
+    }
+
+    if (selectGuideScale) {
+      selectGuideScale.innerHTML = '';
+      for (const scale of ChordEngine.SCALE_DEFINITIONS) {
+        const option = document.createElement('option');
+        option.value = scale.id;
+        option.textContent = scale.shortName;
+        selectGuideScale.appendChild(option);
+      }
+      selectGuideScale.value = pianoState.scaleId;
+      selectGuideScale.addEventListener('change', (e) => {
+        stopPianoScalePlayback();
+        pianoState.scaleId = e.target.value;
+        pianoState.showScaleGuide = true;
+        renderPianoKeyboard();
+        const info = ChordEngine.getScaleInfo(pianoState.rootPc, pianoState.scaleId);
+        showToast(`🎹 스케일 가이드: <b>${escapeHtml(info.title)}</b>`, 'success');
+      });
+    }
 
     // 12개 키 버튼 생성
     pianoKeyButtons.innerHTML = '';
