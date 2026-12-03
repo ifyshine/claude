@@ -1064,9 +1064,9 @@ body {
   gap: 5px;
   padding: 4px 10px;
   border-radius: 8px;
-  background: rgba(56, 189, 248, 0.15);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  color: #e0f2fe;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fef08a;
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -1076,13 +1076,13 @@ body {
 
 .scale-note-chip:hover {
   transform: translateY(-1px);
-  background: rgba(56, 189, 248, 0.28);
+  background: rgba(250, 204, 21, 0.28);
 }
 
 .scale-note-chip.is-root {
-  background: rgba(239, 68, 68, 0.22);
-  border-color: rgba(251, 191, 36, 0.7);
-  color: #fecaca;
+  background: rgba(244, 63, 94, 0.24);
+  border-color: rgba(251, 113, 133, 0.75);
+  color: #ffe4e6;
 }
 
 .scale-note-chip .deg {
@@ -1132,87 +1132,125 @@ body {
   box-shadow: inset 0 0 0 2px var(--accent-cyan);
 }
 
-/* 흰 건반 */
+/* 흰 건반 (순백 베이스 유지 + 구성음만 형광펜 넓게 칠한 스타일) */
 .piano-key.white-key {
   flex: 1;
   height: 100%;
-  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 82%, #cbd5e1 100%);
-  border-right: 1px solid #94a3b8;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 85%, #e2e8f0 100%);
+  border-right: 1px solid #cbd5e1;
   border-bottom: 3px solid #94a3b8;
   border-radius: 0 0 7px 7px;
-  padding-bottom: 10px;
-  color: #475569;
+  padding-bottom: 12px;
+  color: #94a3b8;
   z-index: 1;
 }
 
 .piano-key.white-key:first-child {
-  border-left: 1px solid #94a3b8;
+  border-left: 1px solid #cbd5e1;
 }
 
 .piano-key.white-key:hover {
-  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
 }
 
+/* 흰 건반 구성음 형광펜 스트로크 (형광 노랑) */
 .piano-key.white-key.in-scale {
-  background: linear-gradient(180deg, #e0f2fe 0%, #7dd3fc 65%, #38bdf8 100%);
-  border-bottom-color: #0284c7;
-  color: #0c4a6e;
+  color: #0f172a;
 }
 
+.piano-key.white-key.in-scale::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 7px;
+  height: 58px;
+  border-radius: 10px 8px 10px 8px;
+  background: linear-gradient(135deg, rgba(254, 240, 138, 0.92) 0%, rgba(250, 204, 21, 0.96) 100%);
+  box-shadow: 0 2px 10px rgba(250, 204, 21, 0.42);
+  transform: rotate(-0.8deg);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* 흰 건반 루트음 형광펜 스트로크 (형광 코랄 레드) */
 .piano-key.white-key.is-root {
-  background: linear-gradient(180deg, #fee2e2 0%, #f87171 58%, #dc2626 100%);
-  border-bottom-color: #991b1b;
-  box-shadow: inset 0 0 0 2px #fbbf24;
   color: #ffffff;
 }
 
-/* 검은 건반 */
+.piano-key.white-key.is-root::before {
+  background: linear-gradient(135deg, rgba(251, 113, 133, 0.96) 0%, rgba(239, 68, 68, 0.98) 100%);
+  box-shadow: 0 2px 12px rgba(244, 63, 94, 0.5), inset 0 0 0 1.5px rgba(254, 240, 138, 0.75);
+}
+
+/* 검은 건반 (깊은 블랙 베이스 유지 + 하단부 형광펜 마킹) */
 .piano-key.black-key {
   position: absolute;
   top: 0;
   width: 4.6%;
   height: 62%;
   transform: translateX(-50%);
-  background: linear-gradient(180deg, #334155 0%, #1e293b 40%, #0f172a 100%);
+  background: linear-gradient(180deg, #27303f 0%, #111827 45%, #030712 100%);
   border: 1px solid #020617;
   border-bottom: 4px solid #020617;
   border-radius: 0 0 6px 6px;
-  padding-bottom: 8px;
-  color: #94a3b8;
+  padding-bottom: 9px;
+  color: #64748b;
   z-index: 3;
-  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.6);
 }
 
 .piano-key.black-key:hover {
-  background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+  background: linear-gradient(180deg, #334155 0%, #1e293b 50%, #0f172a 100%);
 }
 
+/* 검은 건반 구성음 형광펜 스트로크 (형광 노랑) */
 .piano-key.black-key.in-scale {
-  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 65%, #075985 100%);
-  border-color: #0369a1;
-  border-bottom-color: #0c4a6e;
-  color: #ffffff;
-  box-shadow: 0 5px 14px rgba(14, 165, 233, 0.45);
+  color: #0f172a;
 }
 
+.piano-key.black-key.in-scale::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 5px;
+  height: 46px;
+  border-radius: 7px 6px 7px 6px;
+  background: linear-gradient(135deg, #fef08a 0%, #facc15 100%);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+  transform: rotate(-1deg);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* 검은 건반 루트음 형광펜 스트로크 (형광 코랄 레드) */
 .piano-key.black-key.is-root {
-  background: linear-gradient(180deg, #f87171 0%, #dc2626 65%, #991b1b 100%);
-  border-color: #fbbf24;
-  border-bottom-color: #7f1d1d;
   color: #ffffff;
-  box-shadow: 0 5px 16px rgba(239, 68, 68, 0.55);
+}
+
+.piano-key.black-key.is-root::before {
+  background: linear-gradient(135deg, #fb7185 0%, #ef4444 100%);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.65), inset 0 0 0 1.5px rgba(254, 240, 138, 0.8);
 }
 
 /* 눌림/연주 애니메이션 */
 .piano-key.white-key.is-playing {
   transform: translateY(2px);
-  filter: brightness(1.12);
-  box-shadow: inset 0 4px 12px rgba(56, 189, 248, 0.45);
+  filter: brightness(1.06);
+  box-shadow: inset 0 4px 12px rgba(250, 204, 21, 0.4);
 }
 
 .piano-key.black-key.is-playing {
   transform: translateX(-50%) translateY(2px);
   filter: brightness(1.22);
+}
+
+.piano-key-degree,
+.piano-key-note,
+.piano-key-octave {
+  position: relative;
+  z-index: 2;
 }
 
 .piano-key-degree {
@@ -1221,23 +1259,19 @@ body {
   font-weight: 800;
   padding: 1px 5px;
   border-radius: 4px;
-  margin-bottom: 3px;
-  background: rgba(0, 0, 0, 0.22);
+  margin-bottom: 2px;
+  background: rgba(15, 23, 42, 0.14);
   color: inherit;
   line-height: 1.3;
 }
 
-.piano-key.white-key.in-scale:not(.is-root) .piano-key-degree {
-  background: rgba(12, 74, 110, 0.18);
-}
-
 .piano-key.is-root .piano-key-degree {
-  background: rgba(251, 191, 36, 0.92);
-  color: #7f1d1d;
+  background: rgba(254, 240, 138, 0.95);
+  color: #881337;
 }
 
 .piano-key-note {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 800;
   letter-spacing: -0.3px;
 }
@@ -1248,14 +1282,14 @@ body {
 
 .piano-key-octave {
   font-size: 9px;
-  opacity: 0.65;
+  opacity: 0.72;
   margin-top: 1px;
 }
 
 /* 현재 기타 지판에 찍혀 있는 음을 피아노 위에 초록 점으로 오버레이 */
 .piano-fret-dot {
   position: absolute;
-  top: 8px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
   width: 9px;
@@ -1265,11 +1299,12 @@ body {
   border: 1.5px solid #ecfdf5;
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.9);
   pointer-events: none;
+  z-index: 4;
 }
 
 .piano-key.white-key .piano-fret-dot {
   top: auto;
-  bottom: 54px;
+  bottom: 72px;
 }
 
 /* 피아노 하단 범례 & 다이아토닉 코드 */
@@ -1302,12 +1337,12 @@ body {
 }
 
 .swatch-root {
-  background: #ef4444;
-  border: 1.5px solid #fbbf24;
+  background: linear-gradient(135deg, #fb7185, #ef4444);
+  border: 1.5px solid #fef08a;
 }
 
 .swatch-scale {
-  background: #38bdf8;
+  background: linear-gradient(135deg, #fef08a, #facc15);
 }
 
 .swatch-fret {
