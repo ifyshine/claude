@@ -29,7 +29,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const inspectorFreq = document.getElementById('inspectorFreq');
   const btnTypeNormal = document.getElementById('btnTypeNormal');
   const btnTypeRoot = document.getElementById('btnTypeRoot');
-  const chipButtons = document.querySelectorAll('.chip-btn');
   const btnDeleteSelected = document.getElementById('btnDeleteSelectedMarker');
 
   // 하단 상태 표시
@@ -210,14 +209,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     btnTypeNormal.classList.toggle('active', !isRoot);
     btnTypeRoot.classList.toggle('active', isRoot);
-
-    chipButtons.forEach((chip) => {
-      if (chip.dataset.reset) {
-        chip.classList.remove('active');
-      } else {
-        chip.classList.toggle('active', Boolean(marker.customText) && marker.customText === chip.dataset.text);
-      }
-    });
   }
 
   // 상태 바 요약 갱신
@@ -761,10 +752,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const voicing = voicings[safeIdx];
 
     const markers = ChordEngine.frets6to1ToMarkers(voicing.frets, parsedChord, fretboard.tuning);
+    const mutedStrings = [];
+    for (let i = 0; i < 6; i++) {
+      if (voicing.frets[i] < 0) mutedStrings.push(5 - i);
+    }
     ensureFretsVisible(markers);
     fretboard.setMarkers(markers, {
       useFlats: parsedChord.preferFlats,
-      selectRoot: true
+      selectRoot: true,
+      mutedStrings
     });
 
     const diagramTitle = `${parsedChord.displayName} (${voicing.posLabel})`;
@@ -1012,12 +1008,13 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.toggle('active', btn.dataset.mode === mode);
     });
 
-    // 제목 및 마커 복원
+    // 제목 및 마커·뮤트 줄 복원
     inputTitle.value = form.name;
     fretboard.title = form.name;
     fretboard.setMarkers(form.markers || [], {
       useFlats: Boolean(form.useFlats),
-      selectRoot: true
+      selectRoot: true,
+      mutedStrings: Array.isArray(form.mutedStrings) ? form.mutedStrings : []
     });
 
     // 검색 보이싱 바 숨김
@@ -1157,6 +1154,7 @@ document.addEventListener('DOMContentLoaded', () => {
       endFret: state.endFret,
       displayMode: state.displayMode,
       useFlats: state.useFlats,
+      mutedStrings: state.mutedStrings || [],
       markers: state.markers,
       tab,
       detectedSymbol: verifiedSymbol
@@ -1322,13 +1320,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 초기화 버튼
   btnClearAll.addEventListener('click', () => {
-    if (fretboard.markers.size === 0) return;
+    if (fretboard.markers.size === 0 && fretboard.mutedStrings.size === 0) return;
     voicingBar.hidden = true;
     fretboard.clearAllMarkers();
     updateStatusBar();
     updateInspector(null);
     updateChordVerifier(false);
-    showToast('지판의 모든 음이 초기화되었습니다.');
+    showToast('지판의 모든 음과 ✕ 뮤트 표시가 초기화되었습니다.');
   });
 
   // 스트럼 연주
@@ -1404,26 +1402,6 @@ document.addEventListener('DOMContentLoaded', () => {
       updateStatusBar();
       updateChordVerifier(false);
     }
-  });
-
-  // 인스펙터: 빠른 표기 칩
-  chipButtons.forEach((chip) => {
-    chip.addEventListener('click', () => {
-      if (!fretboard.selectedMarkerKey) return;
-
-      if (chip.dataset.reset) {
-        fretboard.updateMarkerText(fretboard.selectedMarkerKey, '');
-      } else {
-        const text = chip.dataset.text;
-        fretboard.updateMarkerText(fretboard.selectedMarkerKey, text);
-        if (text === 'R') {
-          fretboard.updateMarkerType(fretboard.selectedMarkerKey, 'root');
-        }
-      }
-      updateInspector(fretboard.selectedMarkerKey);
-      updateStatusBar();
-      updateChordVerifier(false);
-    });
   });
 
   // 인스펙터: 개별 삭제

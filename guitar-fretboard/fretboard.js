@@ -87,6 +87,7 @@ class FretboardEngine {
 
     // 마커 데이터: key: `${stringIndex}_${fret}` -> MarkerObject
     this.markers = new Map();
+    this.mutedStrings = new Set(); // 치지 않는(뮤트) 줄 인덱스 (0: 1번줄 ~ 5: 6번줄)
     this.selectedMarkerKey = null;
 
     // 호버 상태
@@ -162,13 +163,54 @@ class FretboardEngine {
     return INTERVAL_NAMES[semitones] || '';
   }
 
-  // 클릭 상호작용: 1번째 클릭 -> 음 생성, 2번째 클릭 -> 루트음, 3번째 클릭 -> 제거
+  // 줄 뮤트(X) 토글: 뮤트 설정 시 해당 줄의 마커 제거
+  toggleStringMute(stringIndex) {
+    if (stringIndex < 0 || stringIndex > 5) return null;
+
+    if (this.mutedStrings.has(stringIndex)) {
+      this.mutedStrings.delete(stringIndex);
+      this.render();
+      return { action: 'unmuted', stringIndex };
+    }
+
+    // 해당 줄에 찍힌 기존 마커들 제거 후 뮤트 표시
+    for (const [key, marker] of Array.from(this.markers.entries())) {
+      if (marker.stringIndex === stringIndex) {
+        this.markers.delete(key);
+        if (this.selectedMarkerKey === key) {
+          this.selectedMarkerKey = null;
+        }
+      }
+    }
+    this.mutedStrings.add(stringIndex);
+    this.render();
+    return { action: 'muted', stringIndex };
+  }
+
+  // 클릭 상호작용:
+  // - 좌측 줄 이름 영역(fret === -1): X 뮤트 원클릭 토글
+  // - 0번 개방현 영역(fret === 0): 일반음 -> 루트음 -> X 뮤트 -> 해제
+  // - 일반 프렛(fret > 0): 일반음 -> 루트음 -> 제거 (찍으면 해당 줄 뮤트 자동 해제)
   handleCellClick(stringIndex, fret) {
+    if (fret === -1) {
+      return this.toggleStringMute(stringIndex);
+    }
+
     const key = `${stringIndex}_${fret}`;
     const info = this.getNoteInfo(stringIndex, fret);
     if (!info) return null;
 
+    // 0번 개방현 자리에서 이미 뮤트(X)가 켜져 있으면 클릭 시 뮤트 해제
+    if (fret === 0 && this.mutedStrings.has(stringIndex)) {
+      this.mutedStrings.delete(stringIndex);
+      this.render();
+      return { action: 'unmuted', stringIndex };
+    }
+
     if (!this.markers.has(key)) {
+      // 음을 찍으면 해당 줄의 X 뮤트는 자동 해제
+      this.mutedStrings.delete(stringIndex);
+
       // 1번째 클릭: 일반 음 생성
       const newMarker = {
         stringIndex,
@@ -205,11 +247,24 @@ class FretboardEngine {
       return { action: 'changed_root', marker: currentMarker, key };
     }
 
-    // 3번째 클릭: 마커 제거
+    // 3번째 클릭: 마커 제거 (0번 개방현은 X 뮤트로 전환)
     this.markers.delete(key);
     if (this.selectedMarkerKey === key) {
       this.selectedMarkerKey = null;
     }
+
+    if (fret === 0) {
+      for (const [mKey, m] of Array.from(this.markers.entries())) {
+        if (m.stringIndex === stringIndex) {
+          this.markers.delete(mKey);
+          if (this.selectedMarkerKey === mKey) this.selectedMarkerKey = null;
+        }
+      }
+      this.mutedStrings.add(stringIndex);
+      this.render();
+      return { action: 'muted', stringIndex };
+    }
+
     this.render();
     return { action: 'deleted', key };
   }
@@ -250,6 +305,7 @@ class FretboardEngine {
 
   clearAllMarkers() {
     this.markers.clear();
+    this.mutedStrings.clear();
     this.selectedMarkerKey = null;
     this.render();
   }
@@ -273,7 +329,14 @@ class FretboardEngine {
       this.useFlats = options.useFlats;
     }
     this.markers.clear();
+    this.mutedStrings.clear();
     this.selectedMarkerKey = null;
+
+    if (Array.isArray(options.mutedStrings)) {
+      for (const s of options.mutedStrings) {
+        if (s >= 0 && s <= 5) this.mutedStrings.add(s);
+      }
+    }
 
     let firstRootKey = null;
     let firstKey = null;
@@ -281,6 +344,7 @@ class FretboardEngine {
     for (const item of markerDefs || []) {
       const info = this.getNoteInfo(item.stringIndex, item.fret);
       if (!info) continue;
+      this.mutedStrings.delete(item.stringIndex);
       const key = `${item.stringIndex}_${item.fret}`;
       this.markers.set(key, {
         stringIndex: item.stringIndex,
@@ -325,6 +389,7 @@ class FretboardEngine {
       displayMode: this.displayMode,
       useFlats: this.useFlats,
       title: this.title,
+      mutedStrings: Array.from(this.mutedStrings).sort((a, b) => a - b),
       markers: Array.from(this.markers.values()).map(m => ({
         stringIndex: m.stringIndex,
         fret: m.fret,
@@ -382,8 +447,18 @@ class FretboardEngine {
       ]
     };
 
+    const presetMutes = {
+      c_major_chord: [5], // 6번줄(E) 뮤트
+      am7_chord: [5],     // 6번줄(E) 뮤트
+      a_minor_pentatonic: []
+    };
+
     const selected = presets[presetName];
     if (!selected) return;
+
+    for (const s of (presetMutes[presetName] || [])) {
+      this.mutedStrings.add(s);
+    }
 
     for (const item of selected) {
       const info = this.getNoteInfo(item.stringIndex, item.fret);
@@ -513,6 +588,12 @@ class FretboardEngine {
     const stringTolerance = (layout.boardHeight / 5) * 0.7;
     if (minStringDist > stringTolerance) return null;
 
+    // 좌측 줄 이름 영역 클릭 -> X 뮤트 토글 (너트 유무 상관없이 항상 접근 가능)
+    const muteZoneRight = layout.isNutVisible ? (layout.boardLeft - 30) : layout.boardLeft;
+    if (x >= 4 && x < muteZoneRight) {
+      return { stringIndex: closestString, fret: -1, isMuteZone: true };
+    }
+
     // 개방현(너트 왼쪽 영역: 0번 프렛)
     if (layout.isNutVisible && x >= layout.boardLeft - 30 && x <= layout.boardLeft + 4) {
       return { stringIndex: closestString, fret: 0 };
@@ -559,8 +640,9 @@ class FretboardEngine {
       this.drawHoverGhost(ctx, layout, this.hoveredCell);
     }
 
-    // 8. 찍힌 음 마커 (일반 음 / 루트 음 / 커스텀 라벨)
+    // 8. 찍힌 음 마커 (일반 음 / 루트 음) 및 뮤트(X) 표시
     this.drawMarkers(ctx, layout);
+    this.drawMutedStrings(ctx, layout);
 
     // 9. 내보내기 전용 헤더/정보 카드
     if (exportMode) {
@@ -793,6 +875,12 @@ class FretboardEngine {
       const cfg = stringConfig[s];
       const startX = boardLeft - 20;
       const endX = boardLeft + boardWidth;
+      const isMuted = this.mutedStrings.has(s);
+
+      ctx.save();
+      if (isMuted) {
+        ctx.globalAlpha = 0.28;
+      }
 
       // 현 그림자
       ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
@@ -821,17 +909,18 @@ class FretboardEngine {
           ctx.stroke();
         }
       }
+      ctx.restore();
 
-      // 좌측 줄 튜닝 음명 & 줄 번호 (0번 개방현 마커와 겹치지 않게 여유 공간 확보)
+      // 좌측 줄 튜닝 음명 & 줄 번호 (클릭 시 X 뮤트 토글)
       const stringData = tuning[s];
       const stringNum = s + 1;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = isMuted ? '#f87171' : '#ffffff';
       ctx.font = 'bold 13px "Outfit", sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${stringData.name}`, boardLeft - 36, y);
 
-      ctx.fillStyle = '#64748b';
+      ctx.fillStyle = isMuted ? 'rgba(248, 113, 113, 0.8)' : '#64748b';
       ctx.font = '10px "Outfit", sans-serif';
       ctx.fillText(`${stringNum}번`, boardLeft - 56, y);
     }
@@ -840,8 +929,32 @@ class FretboardEngine {
   }
 
   drawHoverGhost(ctx, layout, cell) {
-    const { stringIndex, fret } = cell;
+    const { stringIndex, fret, isMuteZone } = cell;
     const y = layout.stringY[stringIndex];
+
+    // 좌측 줄 이름 호버 시 X 뮤트 토글 프리뷰
+    if (isMuteZone) {
+      const mx = layout.isNutVisible ? (layout.boardLeft - 14) : (layout.boardLeft - 16);
+      const isMuted = this.mutedStrings.has(stringIndex);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(mx, y, 12, 0, Math.PI * 2);
+      ctx.fillStyle = isMuted ? 'rgba(148, 163, 184, 0.22)' : 'rgba(239, 68, 68, 0.2)';
+      ctx.fill();
+      ctx.strokeStyle = isMuted ? 'rgba(148, 163, 184, 0.7)' : 'rgba(248, 113, 113, 0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+
+      ctx.fillStyle = isMuted ? '#cbd5e1' : '#fca5a5';
+      ctx.font = 'bold 12px "Outfit", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✕', mx, y + 0.5);
+      ctx.restore();
+      return;
+    }
+
     let x;
 
     if (fret === 0) {
@@ -910,6 +1023,41 @@ class FretboardEngine {
         originalNote: marker.noteName
       });
     }
+  }
+
+  // 치지 않는 줄(뮤트) X 표시 렌더링
+  drawMutedStrings(ctx, layout) {
+    if (!this.mutedStrings || this.mutedStrings.size === 0) return;
+
+    const x = layout.isNutVisible ? (layout.boardLeft - 14) : (layout.boardLeft - 16);
+
+    ctx.save();
+    for (const s of this.mutedStrings) {
+      const y = layout.stringY[s];
+      if (typeof y !== 'number') continue;
+
+      // 어두운 원형 배경 뱃지
+      ctx.beginPath();
+      ctx.arc(x, y, 12, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // 선명한 X 스트로크
+      const r = 5.2;
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - r, y - r);
+      ctx.lineTo(x + r, y + r);
+      ctx.moveTo(x + r, y - r);
+      ctx.lineTo(x - r, y + r);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   drawMarkerBadge(ctx, x, y, text, options) {
@@ -1056,6 +1204,24 @@ class FretboardEngine {
     ctx.font = '11px "Outfit", "Pretendard", sans-serif';
     ctx.fillText('일반 구성음 (Note)', lx + 22, legendY);
 
+    // 뮤트(X) 범례
+    if (this.mutedStrings.size > 0) {
+      lx += 132;
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lx + 4, legendY - 4);
+      ctx.lineTo(lx + 12, legendY + 4);
+      ctx.moveTo(lx + 12, legendY - 4);
+      ctx.lineTo(lx + 4, legendY + 4);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '11px "Outfit", "Pretendard", sans-serif';
+      ctx.fillText('뮤트 (치지 않음)', lx + 18, legendY);
+    }
+
     // 활성 음 목록 요약
     const activeNoteNames = Array.from(
       new Set(Array.from(this.markers.values()).map(m => m.noteName))
@@ -1167,6 +1333,11 @@ class FretboardEngine {
 
       const cell = this.getCellFromCoords(x, y);
       if (cell) {
+        if (cell.fret === -1 || (cell.fret === 0 && this.mutedStrings.has(cell.stringIndex))) {
+          const result = this.toggleStringMute(cell.stringIndex);
+          if (this.onMarkerChange) this.onMarkerChange(result);
+          return;
+        }
         const key = `${cell.stringIndex}_${cell.fret}`;
         this.deleteMarker(key);
         if (this.onMarkerChange) {
