@@ -13,7 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const selectFretPreset = document.getElementById('selectFretPreset');
   const selectStartFret = document.getElementById('selectStartFret');
   const selectEndFret = document.getElementById('selectEndFret');
-  const selectTheme = document.getElementById('selectTheme');
   const selectPreset = document.getElementById('selectPreset');
   const btnClearAll = document.getElementById('btnClearAll');
   const btnStrum = document.getElementById('btnStrum');
@@ -1290,19 +1289,19 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast(`프렛 구간이 <b>${start} ~ ${end}프렛</b>으로 변경되었습니다.`);
   });
 
-  // 목재 테마 변경
-  selectTheme.addEventListener('change', (e) => {
-    fretboard.theme = e.target.value;
+  // 표시 모드 전환 헬퍼 (음명, 도수, 커스텀)
+  function setDisplayMode(mode) {
+    fretboard.displayMode = mode;
+    displayModeButtons.forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
     fretboard.render();
-  });
+    updateInspector(fretboard.selectedMarkerKey);
+  }
 
-  // 표시 모드 전환 (음명, 도수, 커스텀)
   displayModeButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      displayModeButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      fretboard.displayMode = btn.dataset.mode;
-      fretboard.render();
+      setDisplayMode(btn.dataset.mode);
     });
   });
 
@@ -1421,9 +1420,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // 인스펙터: 커스텀 텍스트 입력
   inputCustomLabel.addEventListener('input', (e) => {
     if (fretboard.selectedMarkerKey) {
-      fretboard.updateMarkerText(fretboard.selectedMarkerKey, e.target.value);
+      const val = e.target.value;
+      if (val.trim().length > 0 && fretboard.displayMode !== 'custom') {
+        setDisplayMode('custom');
+      }
+      fretboard.updateMarkerText(fretboard.selectedMarkerKey, val);
       const marker = fretboard.markers.get(fretboard.selectedMarkerKey);
-      inspectorBadge.textContent = e.target.value || (marker.type === 'root' ? 'R' : marker.noteName);
+      inspectorBadge.textContent = val || (marker.type === 'root' ? 'R' : marker.noteName);
     }
   });
 
@@ -1437,6 +1440,9 @@ document.addEventListener('DOMContentLoaded', () => {
         fretboard.updateMarkerText(fretboard.selectedMarkerKey, '');
       } else {
         const text = chip.dataset.text;
+        if (fretboard.displayMode !== 'custom') {
+          setDisplayMode('custom');
+        }
         inputCustomLabel.value = text;
         fretboard.updateMarkerText(fretboard.selectedMarkerKey, text);
         if (text === 'R') {

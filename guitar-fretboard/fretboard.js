@@ -347,38 +347,38 @@ class FretboardEngine {
 
     const presets = {
       c_major_chord: [
-        { stringIndex: 4, fret: 3, type: 'root', customText: 'R' },  // 5번줄 C3
-        { stringIndex: 3, fret: 2, type: 'normal', customText: '3' }, // 4번줄 E3
-        { stringIndex: 2, fret: 0, type: 'normal', customText: '5' }, // 3번줄 G3 (개방현)
-        { stringIndex: 1, fret: 1, type: 'root', customText: 'R' },   // 2번줄 C4
-        { stringIndex: 0, fret: 0, type: 'normal', customText: '3' }  // 1번줄 E4 (개방현)
+        { stringIndex: 4, fret: 3, type: 'root', customText: '' },   // 5번줄 C3
+        { stringIndex: 3, fret: 2, type: 'normal', customText: '' }, // 4번줄 E3
+        { stringIndex: 2, fret: 0, type: 'normal', customText: '' }, // 3번줄 G3 (개방현)
+        { stringIndex: 1, fret: 1, type: 'root', customText: '' },   // 2번줄 C4
+        { stringIndex: 0, fret: 0, type: 'normal', customText: '' }  // 1번줄 E4 (개방현)
       ],
       am7_chord: [
-        { stringIndex: 4, fret: 0, type: 'root', customText: 'R' },   // 5번줄 A2 (개방현)
-        { stringIndex: 3, fret: 2, type: 'normal', customText: '5' }, // 4번줄 E3
-        { stringIndex: 2, fret: 0, type: 'normal', customText: 'b7' },// 3번줄 G3 (개방현)
-        { stringIndex: 1, fret: 1, type: 'normal', customText: 'b3' },// 2번줄 C4
-        { stringIndex: 0, fret: 0, type: 'normal', customText: '5' }  // 1번줄 E4 (개방현)
+        { stringIndex: 4, fret: 0, type: 'root', customText: '' },   // 5번줄 A2 (개방현)
+        { stringIndex: 3, fret: 2, type: 'normal', customText: '' }, // 4번줄 E3
+        { stringIndex: 2, fret: 0, type: 'normal', customText: '' }, // 3번줄 G3 (개방현)
+        { stringIndex: 1, fret: 1, type: 'normal', customText: '' }, // 2번줄 C4
+        { stringIndex: 0, fret: 0, type: 'normal', customText: '' }  // 1번줄 E4 (개방현)
       ],
       a_minor_pentatonic: [
         // 6번줄 5(A-Root), 8(C)
-        { stringIndex: 5, fret: 5, type: 'root', customText: 'R' },
-        { stringIndex: 5, fret: 8, type: 'normal', customText: 'b3' },
+        { stringIndex: 5, fret: 5, type: 'root', customText: '' },
+        { stringIndex: 5, fret: 8, type: 'normal', customText: '' },
         // 5번줄 5(D), 7(E)
-        { stringIndex: 4, fret: 5, type: 'normal', customText: '4' },
-        { stringIndex: 4, fret: 7, type: 'normal', customText: '5' },
+        { stringIndex: 4, fret: 5, type: 'normal', customText: '' },
+        { stringIndex: 4, fret: 7, type: 'normal', customText: '' },
         // 4번줄 5(G), 7(A-Root)
-        { stringIndex: 3, fret: 5, type: 'normal', customText: 'b7' },
-        { stringIndex: 3, fret: 7, type: 'root', customText: 'R' },
+        { stringIndex: 3, fret: 5, type: 'normal', customText: '' },
+        { stringIndex: 3, fret: 7, type: 'root', customText: '' },
         // 3번줄 5(C), 7(D)
-        { stringIndex: 2, fret: 5, type: 'normal', customText: 'b3' },
-        { stringIndex: 2, fret: 7, type: 'normal', customText: '4' },
+        { stringIndex: 2, fret: 5, type: 'normal', customText: '' },
+        { stringIndex: 2, fret: 7, type: 'normal', customText: '' },
         // 2번줄 5(E), 8(G)
-        { stringIndex: 1, fret: 5, type: 'normal', customText: '5' },
-        { stringIndex: 1, fret: 8, type: 'normal', customText: 'b7' },
+        { stringIndex: 1, fret: 5, type: 'normal', customText: '' },
+        { stringIndex: 1, fret: 8, type: 'normal', customText: '' },
         // 1번줄 5(A-Root), 8(C)
-        { stringIndex: 0, fret: 5, type: 'root', customText: 'R' },
-        { stringIndex: 0, fret: 8, type: 'normal', customText: 'b3' }
+        { stringIndex: 0, fret: 5, type: 'root', customText: '' },
+        { stringIndex: 0, fret: 8, type: 'normal', customText: '' }
       ]
     };
 
@@ -894,13 +894,12 @@ class FretboardEngine {
 
       let displayText = marker.noteName;
 
-      if (customText && customText.length > 0) {
-        displayText = customText;
-      } else if (isRoot) {
-        displayText = this.displayMode === 'intervals' ? 'R' : marker.noteName;
+      if (this.displayMode === 'notes') {
+        displayText = marker.noteName;
       } else if (this.displayMode === 'intervals') {
-        const interval = this.getIntervalString(midi);
-        displayText = interval || marker.noteName;
+        displayText = isRoot ? 'R' : (this.getIntervalString(midi) || marker.noteName);
+      } else if (this.displayMode === 'custom') {
+        displayText = (customText && customText.length > 0) ? customText : marker.noteName;
       }
 
       this.drawMarkerBadge(ctx, x, y, displayText, {
