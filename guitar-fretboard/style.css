@@ -273,38 +273,16 @@ body {
   gap: 20px;
 }
 
-/* 2열 컨트롤 덱 (왼쪽: 지판 설정 / 오른쪽: 선택 음 편집) */
-.studio-controls-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
-  gap: 16px;
-  align-items: stretch;
-}
-
-.control-deck-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-}
-
-.control-deck-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-muted);
-  letter-spacing: -0.1px;
-}
-
-/* 툴바 컨트롤 바 (좌측 카드) */
+/* 지판 설정 툴바 (가로 1줄 슬림 바) */
 .toolbar-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 16px 18px;
+  padding: 14px 18px;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 12px;
+  align-items: center;
   justify-content: space-between;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -326,7 +304,8 @@ body {
   border-radius: var(--radius-md);
   padding: 7px 12px;
   gap: 8px;
-  width: 100%;
+  flex: 1;
+  min-width: 220px;
 }
 
 .title-input-wrapper input {

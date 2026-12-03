@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>기타 지판 다이어그램 스튜디오 | Guitar Fretboard Studio</title>
   <meta name="description" content="클릭으로 기타 음을 확인하고 루트음을 지정하며, 이미지로 다운로드하거나 클립보드로 복사할 수 있는 스마트 기타 지판 연습 도구">
-  <link rel="stylesheet" href="style.css?v=20261203-8">
+  <link rel="stylesheet" href="style.css?v=20261203-9">
 </head>
 <body>
   <!-- 상단 네비게이션 헤더 -->
@@ -104,92 +104,56 @@
       </div>
     </section>
 
-    <!-- 2열 컨트롤 덱: 왼쪽(지판 설정) + 오른쪽(선택 음 편집) -->
-    <div class="studio-controls-grid">
-      <!-- 왼쪽: 지판 설정 -->
-      <section class="toolbar-card" aria-label="지판 설정">
-        <div class="control-deck-header">
-          <span class="control-deck-title">⚙️ 지판 설정</span>
-          <button id="btnClearAll" class="btn btn-sm btn-danger" title="모든 마커를 지웁니다">
-            <span>🗑️</span> 초기화
-          </button>
+    <!-- 지판 설정 툴바 (가로 1줄 슬림 바) -->
+    <section class="toolbar-card" aria-label="지판 설정">
+      <div class="title-input-wrapper">
+        <span style="font-size: 15px;">📝</span>
+        <input type="text" id="inputDiagramTitle" value="C 메이저 코드 (C Major Chord)" placeholder="다이어그램 제목 (이미지 저장/복사 시 표시)">
+      </div>
+
+      <div class="toolbar-group">
+        <!-- 튜닝 설정 -->
+        <select id="selectTuning" class="select-control" title="기타 튜닝 선택">
+          <option value="standard">스탠다드 (E A D G B E)</option>
+          <option value="dropD">드롭 D (D A D G B E)</option>
+          <option value="dadgad">DADGAD (D A D G A D)</option>
+          <option value="halfStepDown">반음 다운 (Eb Ab Db Gb Bb Eb)</option>
+        </select>
+
+        <!-- 프렛 구간 프리셋 -->
+        <select id="selectFretPreset" class="select-control" title="빠른 프렛 구간 선택">
+          <option value="0_15" selected>0 ~ 15프렛 (기본)</option>
+          <option value="0_24">0 ~ 24프렛 (전체 지판)</option>
+          <option value="0_5">0 ~ 5프렛 (오픈 코드)</option>
+          <option value="5_7">5 ~ 7프렛 (미들 박스)</option>
+          <option value="10_12">10 ~ 12프렛 (하이 박스)</option>
+          <option value="5_8">5 ~ 8프렛 (펜타 1번 폼)</option>
+          <option value="7_10">7 ~ 10프렛 (펜타 2번 폼)</option>
+          <option value="12_15">12 ~ 15프렛 (옥타브 포지션)</option>
+          <option value="custom">직접 지정</option>
+        </select>
+
+        <!-- 프렛 시작 ~ 종료 직접 선택기 -->
+        <div class="fret-range-picker" title="원하는 시작 프렛과 종료 프렛을 직접 지정합니다">
+          <span class="range-label">구간:</span>
+          <select id="selectStartFret" class="range-select" title="시작 프렛"></select>
+          <span class="range-sep">~</span>
+          <select id="selectEndFret" class="range-select" title="종료 프렛"></select>
+          <span class="range-label">F</span>
         </div>
 
-        <div class="title-input-wrapper">
-          <span style="font-size: 15px;">📝</span>
-          <input type="text" id="inputDiagramTitle" value="C 메이저 코드 (C Major Chord)" placeholder="다이어그램 제목 (이미지 저장/복사 시 표시)">
+        <!-- 표시 모드 (음 이름 / 도수) -->
+        <div class="segmented-control" id="displayModeControl" title="지판 마커 표시 방식">
+          <button type="button" class="seg-btn active" data-mode="notes">음 이름</button>
+          <button type="button" class="seg-btn" data-mode="intervals">도수 (상대음정)</button>
         </div>
 
-        <div class="toolbar-group">
-          <!-- 튜닝 설정 -->
-          <select id="selectTuning" class="select-control" title="기타 튜닝 선택">
-            <option value="standard">스탠다드 (E A D G B E)</option>
-            <option value="dropD">드롭 D (D A D G B E)</option>
-            <option value="dadgad">DADGAD (D A D G A D)</option>
-            <option value="halfStepDown">반음 다운 (Eb Ab Db Gb Bb Eb)</option>
-          </select>
-
-          <!-- 프렛 구간 프리셋 -->
-          <select id="selectFretPreset" class="select-control" title="빠른 프렛 구간 선택">
-            <option value="0_15" selected>0 ~ 15프렛 (기본)</option>
-            <option value="0_24">0 ~ 24프렛 (전체 지판)</option>
-            <option value="0_5">0 ~ 5프렛 (오픈 코드)</option>
-            <option value="5_7">5 ~ 7프렛 (미들 박스)</option>
-            <option value="10_12">10 ~ 12프렛 (하이 박스)</option>
-            <option value="5_8">5 ~ 8프렛 (펜타 1번 폼)</option>
-            <option value="7_10">7 ~ 10프렛 (펜타 2번 폼)</option>
-            <option value="12_15">12 ~ 15프렛 (옥타브 포지션)</option>
-            <option value="custom">직접 지정</option>
-          </select>
-
-          <!-- 프렛 시작 ~ 종료 직접 선택기 -->
-          <div class="fret-range-picker" title="원하는 시작 프렛과 종료 프렛을 직접 지정합니다">
-            <span class="range-label">구간:</span>
-            <select id="selectStartFret" class="range-select" title="시작 프렛"></select>
-            <span class="range-sep">~</span>
-            <select id="selectEndFret" class="range-select" title="종료 프렛"></select>
-            <span class="range-label">F</span>
-          </div>
-
-          <!-- 표시 모드 (음 이름 / 도수) -->
-          <div class="segmented-control" id="displayModeControl" title="지판 마커 표시 방식">
-            <button type="button" class="seg-btn active" data-mode="notes">음 이름</button>
-            <button type="button" class="seg-btn" data-mode="intervals">도수 (상대음정)</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- 오른쪽: 선택 음 편집 인스펙터 -->
-      <section class="inspector-card" id="markerInspector" aria-label="선택 음 편집">
-        <div class="control-deck-header">
-          <span class="control-deck-title">🎯 선택 음 편집</span>
-          <button id="btnDeleteSelectedMarker" type="button" class="btn btn-sm btn-danger" hidden>
-            <span>✕</span> 이 음 삭제
-          </button>
-        </div>
-
-        <!-- 선택된 음이 없을 때 안내 -->
-        <div id="inspectorEmptyState" class="inspector-empty" hidden>
-          지판 위의 음을 클릭하면 여기서 <strong>루트음(Root)</strong> 지정이나 개별 삭제를 할 수 있습니다.
-        </div>
-
-        <!-- 선택된 음 정보 & 루트 토글 -->
-        <div id="inspectorActiveContent" class="inspector-active">
-          <div class="inspector-info">
-            <div class="selected-note-badge" id="inspectorBadge">C</div>
-            <div>
-              <div class="note-coords-title" id="inspectorCoords">5번줄 3프렛 (C3)</div>
-              <div class="note-coords-sub" id="inspectorFreq">주파수: 130.8 Hz</div>
-            </div>
-          </div>
-
-          <div class="segmented-control inspector-type-control" id="inspectorTypeControl">
-            <button type="button" class="seg-btn active" id="btnTypeNormal">일반 구성음</button>
-            <button type="button" class="seg-btn" id="btnTypeRoot" style="color: #fca5a5;">★ 루트음 (Root)</button>
-          </div>
-        </div>
-      </section>
-    </div>
+        <!-- 전체 초기화 -->
+        <button id="btnClearAll" class="btn btn-sm btn-danger" title="모든 마커와 ✕ 뮤트를 지웁니다">
+          <span>🗑️</span> 초기화
+        </button>
+      </div>
+    </section>
 
     <!-- 인터랙티브 지판 영역 -->
     <section class="fretboard-card">
@@ -371,11 +335,11 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- 스크립트 연결 -->
-  <script src="../firebase-config.js?v=20261203-8"></script>
-  <script src="../firebase-sync.js?v=20261203-8"></script>
-  <script src="audio.js?v=20261203-8"></script>
-  <script src="fretboard.js?v=20261203-8"></script>
-  <script src="chords.js?v=20261203-8"></script>
-  <script src="app.js?v=20261203-8"></script>
+  <script src="../firebase-config.js?v=20261203-9"></script>
+  <script src="../firebase-sync.js?v=20261203-9"></script>
+  <script src="audio.js?v=20261203-9"></script>
+  <script src="fretboard.js?v=20261203-9"></script>
+  <script src="chords.js?v=20261203-9"></script>
+  <script src="app.js?v=20261203-9"></script>
 </body>
 </html>

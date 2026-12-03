@@ -21,16 +21,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnDownloadImage = document.getElementById('btnDownloadImage');
   const displayModeButtons = document.querySelectorAll('#displayModeControl .seg-btn');
 
-  // 인스펙터 요소
-  const inspectorEmptyState = document.getElementById('inspectorEmptyState');
-  const inspectorActiveContent = document.getElementById('inspectorActiveContent');
-  const inspectorBadge = document.getElementById('inspectorBadge');
-  const inspectorCoords = document.getElementById('inspectorCoords');
-  const inspectorFreq = document.getElementById('inspectorFreq');
-  const btnTypeNormal = document.getElementById('btnTypeNormal');
-  const btnTypeRoot = document.getElementById('btnTypeRoot');
-  const btnDeleteSelected = document.getElementById('btnDeleteSelectedMarker');
-
   // 하단 상태 표시
   const activeNotesList = document.getElementById('activeNotesList');
   const currentRootDisplay = document.getElementById('currentRootDisplay');
@@ -174,41 +164,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     fretboard.setFretRange(nextStart, nextEnd);
     syncFretRangeUI(nextStart, nextEnd);
-  }
-
-  // 인스펙터 패널 갱신 (우측 고정 카드: 빈 상태 / 선택 상태 전환)
-  function updateInspector(markerKey) {
-    if (!markerKey || !fretboard.markers.has(markerKey)) {
-      if (inspectorEmptyState) inspectorEmptyState.hidden = false;
-      if (inspectorActiveContent) inspectorActiveContent.hidden = true;
-      if (btnDeleteSelected) btnDeleteSelected.hidden = true;
-      return;
-    }
-
-    const marker = fretboard.markers.get(markerKey);
-    if (inspectorEmptyState) inspectorEmptyState.hidden = true;
-    if (inspectorActiveContent) inspectorActiveContent.hidden = false;
-    if (btnDeleteSelected) btnDeleteSelected.hidden = false;
-
-    const stringNum = marker.stringIndex + 1;
-    const fretText = marker.fret === 0 ? '개방현 (Nut)' : `${marker.fret}프렛`;
-    const noteInfo = `${stringNum}번줄 ${fretText} (${marker.noteName}${marker.octave})`;
-
-    inspectorCoords.textContent = noteInfo;
-    inspectorFreq.textContent = `주파수: ${Math.round(marker.freq * 10) / 10} Hz`;
-
-    const isRoot = marker.type === 'root';
-    let badgeText = marker.noteName;
-    if (marker.customText && marker.customText.length > 0) {
-      badgeText = marker.customText;
-    } else if (fretboard.displayMode === 'intervals') {
-      badgeText = isRoot ? 'R' : (fretboard.getIntervalString(marker.midi) || marker.noteName);
-    }
-    inspectorBadge.textContent = badgeText;
-    inspectorBadge.classList.toggle('is-root', isRoot);
-
-    btnTypeNormal.classList.toggle('active', !isRoot);
-    btnTypeRoot.classList.toggle('active', isRoot);
   }
 
   // 상태 바 요약 갱신
@@ -529,7 +484,6 @@ document.addEventListener('DOMContentLoaded', () => {
       fretboard.title = title;
 
       updateStatusBar();
-      updateInspector(null);
       updateChordVerifier(false);
       renderPianoKeyboard();
       showToast(`🎹 <b>${escapeHtml(info.title)}</b> 구성음을 기타 지판(${startF}~${endF}프렛)에 표시했습니다!`, 'success');
@@ -779,7 +733,6 @@ document.addEventListener('DOMContentLoaded', () => {
     btnNextVoicing.disabled = !multiple;
 
     updateStatusBar();
-    updateInspector(fretboard.selectedMarkerKey);
     updateChordVerifier(false);
 
     if (playAudio) {
@@ -1021,7 +974,6 @@ document.addEventListener('DOMContentLoaded', () => {
     voicingBar.hidden = true;
 
     updateStatusBar();
-    updateInspector(fretboard.selectedMarkerKey);
     updateChordVerifier(false);
     fretboard.strumAll();
 
@@ -1197,7 +1149,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!activeVerifiedCandidate) return;
     fretboard.setRootByPitchClass(activeVerifiedCandidate.rootPc);
     updateStatusBar();
-    updateInspector(fretboard.selectedMarkerKey);
     updateChordVerifier(false);
     showToast(`★ <b>${escapeHtml(activeVerifiedCandidate.rootName)}</b> 음을 루트음(Root)으로 지정했습니다.`, 'success');
   });
@@ -1205,13 +1156,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   // 기존 지판 컨트롤 이벤트 바인딩
   // =========================================================================
-  fretboard.onMarkerChange = (event) => {
+  fretboard.onMarkerChange = () => {
     updateStatusBar();
-    if (event && event.action === 'deleted') {
-      updateInspector(null);
-    } else {
-      updateInspector(fretboard.selectedMarkerKey);
-    }
     updateChordVerifier(false);
   };
 
@@ -1235,7 +1181,6 @@ document.addEventListener('DOMContentLoaded', () => {
     voicingBar.hidden = true;
     fretboard.clearAllMarkers();
     updateStatusBar();
-    updateInspector(null);
     updateChordVerifier(false);
     showToast(`기타 튜닝이 <b>${escapeHtml(TUNING_PRESETS[e.target.value].name)}</b>(으)로 변경되었습니다.`);
   });
@@ -1302,14 +1247,13 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast(`프렛 구간이 <b>${start} ~ ${end}프렛</b>으로 변경되었습니다.`);
   });
 
-  // 표시 모드 전환 헬퍼 (음명, 도수, 커스텀)
+  // 표시 모드 전환 헬퍼 (음명, 도수)
   function setDisplayMode(mode) {
     fretboard.displayMode = mode;
     displayModeButtons.forEach(b => {
       b.classList.toggle('active', b.dataset.mode === mode);
     });
     fretboard.render();
-    updateInspector(fretboard.selectedMarkerKey);
   }
 
   displayModeButtons.forEach((btn) => {
@@ -1324,7 +1268,6 @@ document.addEventListener('DOMContentLoaded', () => {
     voicingBar.hidden = true;
     fretboard.clearAllMarkers();
     updateStatusBar();
-    updateInspector(null);
     updateChordVerifier(false);
     showToast('지판의 모든 음과 ✕ 뮤트 표시가 초기화되었습니다.');
   });
@@ -1385,37 +1328,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 인스펙터: 타입 전환
-  btnTypeNormal.addEventListener('click', () => {
-    if (fretboard.selectedMarkerKey) {
-      fretboard.updateMarkerType(fretboard.selectedMarkerKey, 'normal');
-      updateInspector(fretboard.selectedMarkerKey);
-      updateStatusBar();
-      updateChordVerifier(false);
-    }
-  });
-
-  btnTypeRoot.addEventListener('click', () => {
-    if (fretboard.selectedMarkerKey) {
-      fretboard.updateMarkerType(fretboard.selectedMarkerKey, 'root');
-      updateInspector(fretboard.selectedMarkerKey);
-      updateStatusBar();
-      updateChordVerifier(false);
-    }
-  });
-
-  // 인스펙터: 개별 삭제
-  btnDeleteSelected.addEventListener('click', () => {
-    if (fretboard.selectedMarkerKey) {
-      const key = fretboard.selectedMarkerKey;
-      fretboard.deleteMarker(key);
-      updateInspector(null);
-      updateStatusBar();
-      updateChordVerifier(false);
-      showToast('선택한 음이 삭제되었습니다.');
-    }
-  });
-
   // 키보드 단축키
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) {
@@ -1427,7 +1339,6 @@ document.addEventListener('DOMContentLoaded', () => {
       btnStrum.click();
     } else if (e.key === 'Escape') {
       fretboard.selectedMarkerKey = null;
-      updateInspector(null);
       fretboard.render();
     } else if ((e.metaKey || e.ctrlKey) && e.key === 'c') {
       e.preventDefault();
@@ -1446,6 +1357,5 @@ document.addEventListener('DOMContentLoaded', () => {
   // 최초 로드 시 C 메이저 코드 프리셋으로 보기 좋게 시작
   fretboard.loadPreset('c_major_chord');
   updateStatusBar();
-  updateInspector('4_3'); // 5번줄 3프렛 (C3 루트음) 기본 선택
   updateChordVerifier(false);
 });
