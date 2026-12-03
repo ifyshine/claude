@@ -7,6 +7,8 @@
 ```text
 git_test/
 ├── index.html            # 프로젝트 통합 메인 대시보드 포털
+├── firebase-config.js    # ☁️ Firebase 공유 설정 파일
+├── FIREBASE_SETUP.md     # ☁️ Firebase 클라우드 동기화 설정 가이드
 ├── pomodoro/             # 🍅 뽀모도로 타이머 & 투두 앱
 │   ├── index.html
 │   └── README.md
@@ -39,11 +41,13 @@ git_test/
   - 슬롯머신 룰렛 애니메이션 & 팡파레 효과음
   - 카테고리별(한식/중식/일식/양식/분식/디저트) 메뉴 필터링
   - 당첨 메뉴 네이버 지도 및 배달 앱 연결 검색
+  - Firebase(Google 로그인 + Firestore) 기반 여러 기기 실시간 메뉴 동기화 ([설정 가이드](FIREBASE_SETUP.md))
 
 ### 3. 🎸 기타 지판 스튜디오 (Guitar Fretboard Studio)
 - **위치**: [`guitar-fretboard/index.html`](guitar-fretboard/index.html)
 - **주요 기능**:
   - 코드 검색(`C`, `Am7`, `Fmaj7`, `D/F#`, `F#m7b5` 등) 및 여러 프렛 포지션 보이싱 전환
+  - **키(Key) & 스케일 2옥타브 피아노 건반 뷰어** (12키 × 11스케일/모드, 조표, 피아노 사운드 연주, 다이아토닉 코드 클릭 연동, 기타 지판 음 동시 오버레이)
   - 지판에 찍은 음의 코드 성립 여부·코드명·전위·구성음 도수 실시간 검증
   - 사용자 커스텀 코드 폼 저장·불러오기·미리듣기 (`localStorage`)
   - 클릭으로 음 생성, 루트음 지정, Web Audio API 기타 사운드 & 전체 스트럼 연주

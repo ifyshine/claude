@@ -57,6 +57,9 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
+  <!-- Shared Firebase Config -->
+  <script src="../firebase-config.js"></script>
+
   <style>
     /* Custom Scrollbar */
     ::-webkit-scrollbar {
@@ -126,7 +129,19 @@
       </div>
 
       <!-- Action Tools -->
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap justify-end">
+        <!-- Cloud Sync / Google Auth Controls -->
+        <div id="cloud-sync-controls" class="flex items-center gap-1.5">
+          <span id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="sync-status-text">로컬 저장</span>
+          </span>
+          <button id="btn-cloud-auth" type="button" title="Google 계정으로 여러 기기 실시간 동기화" class="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-900/90 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-orange-50 dark:hover:bg-slate-800 shadow-sm border border-slate-200/80 dark:border-slate-700 transition-all flex items-center gap-1.5">
+            <i data-lucide="cloud" class="w-4 h-4 text-sky-500"></i>
+            <span id="btn-cloud-auth-label">동기화 로그인</span>
+          </button>
+        </div>
+
         <!-- Back to Pomodoro Link -->
         <a href="../pomodoro/index.html" title="뽀모도로 타이머로 이동" class="px-3 py-2 rounded-xl bg-white/80 dark:bg-slate-900/80 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 shadow-sm border border-slate-200/60 dark:border-slate-800 transition-all flex items-center gap-1.5">
           <i data-lucide="timer" class="w-4 h-4 text-rose-500"></i>
@@ -318,6 +333,37 @@
 
   </div>
 
+  <!-- Firebase Setup Guide Dialog (when firebase-config.js is empty) -->
+  <dialog id="firebase-setup-dialog" class="rounded-3xl p-0 max-w-lg w-[92vw] bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm">
+    <div class="p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-extrabold flex items-center gap-2">
+          <span>☁️</span> Firebase 클라우드 동기화 설정
+        </h2>
+        <button id="btn-close-setup-dialog" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        여러 기기에서 메뉴를 자동 동기화하려면 프로젝트 루트의 <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-orange-600 dark:text-amber-400">firebase-config.js</code>에 Firebase 웹 앱 설정값을 입력해 주세요.
+      </p>
+      <ol class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 space-y-2 list-decimal list-inside bg-slate-50 dark:bg-slate-950/70 p-4 rounded-2xl border border-slate-200/70 dark:border-slate-800">
+        <li>Firebase 콘솔에서 프로젝트 생성 후 <strong>웹 앱(&lt;/&gt;)</strong> 추가</li>
+        <li><strong>Authentication</strong> → 로그인 방법으로 <strong>Google</strong> 사용 설정 (+ GitHub Pages 도메인 승인)</li>
+        <li><strong>Firestore Database</strong> 생성 후 본인 UID만 허용하는 보안 규칙 적용</li>
+        <li>발급받은 <code class="font-mono">firebaseConfig</code>를 <code class="font-mono">firebase-config.js</code>에 붙여넣고 Git에 푸시</li>
+      </ol>
+      <p class="text-[11px] text-slate-400">
+        자세한 설정 방법과 복사해서 바로 쓰는 보안 규칙은 저장소의 <code>FIREBASE_SETUP.md</code>에 정리되어 있습니다.
+      </p>
+      <div class="flex justify-end pt-2">
+        <button id="btn-ok-setup-dialog" type="button" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md">
+          확인
+        </button>
+      </div>
+    </div>
+  </dialog>
+
 
   <!-- JavaScript App Logic -->
   <script>
@@ -482,6 +528,10 @@
         localStorage.setItem(STORAGE_KEY_MENUS, JSON.stringify(menuList));
         localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(historyList));
       } catch (e) {}
+
+      if (window.menuCloudSync && typeof window.menuCloudSync.pushToCloud === 'function') {
+        window.menuCloudSync.pushToCloud(menuList, historyList);
+      }
     }
 
     // --- Render Menu List & History ---
@@ -727,6 +777,174 @@
       elIconSoundOff.classList.toggle('hidden', soundEnabled);
     });
 
+    // --- Cloud Sync Bridge (Firebase Auth + Firestore) ---
+    const elSyncStatusBadge = document.getElementById('sync-status-badge');
+    const elSyncStatusDot = document.getElementById('sync-status-dot');
+    const elSyncStatusText = document.getElementById('sync-status-text');
+    const elBtnCloudAuth = document.getElementById('btn-cloud-auth');
+    const elBtnCloudAuthLabel = document.getElementById('btn-cloud-auth-label');
+    const elSetupDialog = document.getElementById('firebase-setup-dialog');
+    const elBtnCloseSetup = document.getElementById('btn-close-setup-dialog');
+    const elBtnOkSetup = document.getElementById('btn-ok-setup-dialog');
+
+    function setSyncUI(state, labelText) {
+      const dotColors = {
+        local: 'bg-slate-400',
+        syncing: 'bg-amber-400 animate-pulse',
+        synced: 'bg-emerald-500',
+        error: 'bg-rose-500'
+      };
+      elSyncStatusDot.className = `w-2 h-2 rounded-full ${dotColors[state] || 'bg-slate-400'}`;
+      elSyncStatusText.textContent = labelText;
+    }
+
+    function applyCloudData(cloudMenus, cloudHistory) {
+      if (Array.isArray(cloudMenus) && cloudMenus.length > 0) {
+        menuList = cloudMenus;
+      }
+      if (Array.isArray(cloudHistory)) {
+        historyList = cloudHistory;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_MENUS, JSON.stringify(menuList));
+        localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(historyList));
+      } catch (e) {}
+      renderMenuList();
+      renderHistory();
+    }
+
+    // Setup dialog light-dismiss & close handlers
+    if (elSetupDialog) {
+      const closeDialog = () => elSetupDialog.close();
+      elBtnCloseSetup.addEventListener('click', closeDialog);
+      elBtnOkSetup.addEventListener('click', closeDialog);
+      elSetupDialog.addEventListener('click', (e) => {
+        if (e.target === elSetupDialog) elSetupDialog.close();
+      });
+    }
+
+    async function initCloudSync() {
+      const configured = typeof window.isFirebaseConfigured === 'function' && window.isFirebaseConfigured();
+      if (!configured) {
+        setSyncUI('local', '로컬 저장');
+        elBtnCloudAuthLabel.textContent = '동기화 설정';
+        elBtnCloudAuth.addEventListener('click', () => {
+          if (elSetupDialog && typeof elSetupDialog.showModal === 'function') {
+            elSetupDialog.showModal();
+          }
+        });
+        return;
+      }
+
+      try {
+        setSyncUI('syncing', '연결 중...');
+        const [
+          { initializeApp },
+          { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged },
+          { getFirestore, doc, setDoc, onSnapshot, serverTimestamp }
+        ] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
+        ]);
+
+        const app = initializeApp(window.APP_FIREBASE_CONFIG);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+
+        let currentUser = null;
+        let unsubscribeSnapshot = null;
+        let isApplyingRemote = false;
+
+        // 모바일 리다이렉트 로그인 결과 확인
+        getRedirectResult(auth).catch((err) => {
+          console.warn('Redirect sign-in warning:', err);
+        });
+
+        async function pushToCloud(menus, history) {
+          if (!currentUser || isApplyingRemote) return;
+          try {
+            setSyncUI('syncing', '저장 중...');
+            const ref = doc(db, 'users', currentUser.uid, 'apps', 'menu-picker');
+            await setDoc(ref, {
+              menus,
+              history,
+              updatedAt: serverTimestamp()
+            }, { merge: true });
+            setSyncUI('synced', '동기화 완료');
+          } catch (err) {
+            console.error('Firestore 저장 오류:', err);
+            setSyncUI('error', '동기화 오류');
+          }
+        }
+
+        window.menuCloudSync = { pushToCloud };
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (unsubscribeSnapshot) {
+            unsubscribeSnapshot();
+            unsubscribeSnapshot = null;
+          }
+
+          if (!user) {
+            setSyncUI('local', '로컬 저장');
+            elBtnCloudAuthLabel.textContent = 'Google 로그인';
+            elBtnCloudAuth.title = 'Google 계정으로 로그인하여 여러 기기 실시간 동기화';
+            return;
+          }
+
+          const shortName = user.displayName ? user.displayName.split(' ')[0] : '내 계정';
+          elBtnCloudAuthLabel.textContent = `${shortName} · 로그아웃`;
+          elBtnCloudAuth.title = `${user.email || user.displayName} 로그아웃`;
+          setSyncUI('syncing', '동기화 중...');
+
+          const docRef = doc(db, 'users', user.uid, 'apps', 'menu-picker');
+          unsubscribeSnapshot = onSnapshot(docRef, (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              isApplyingRemote = true;
+              applyCloudData(data.menus, data.history);
+              isApplyingRemote = false;
+              setSyncUI('synced', '실시간 동기화');
+            } else {
+              // 클라우드에 아직 데이터가 없으면 현재 로컬 메뉴를 최초 업로드
+              pushToCloud(menuList, historyList);
+            }
+          }, (err) => {
+            console.error('Firestore 구독 오류:', err);
+            setSyncUI('error', '권한/네트워크 오류');
+          });
+        });
+
+        elBtnCloudAuth.addEventListener('click', async () => {
+          if (currentUser) {
+            if (confirm('로그아웃하고 로컬 저장 모드로 전환할까요?')) {
+              await signOut(auth);
+            }
+            return;
+          }
+
+          try {
+            setSyncUI('syncing', '로그인 중...');
+            await signInWithPopup(auth, provider);
+          } catch (err) {
+            if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/cancelled-popup-request')) {
+              await signInWithRedirect(auth, provider);
+            } else {
+              console.error('Google 로그인 오류:', err);
+              setSyncUI('error', '로그인 실패');
+              alert('Google 로그인에 실패했습니다. Firebase 콘솔의 승인된 도메인 설정을 확인해 주세요.');
+            }
+          }
+        });
+      } catch (err) {
+        console.error('Firebase 초기화 실패:', err);
+        setSyncUI('error', '연결 실패');
+      }
+    }
+
     // --- Init App ---
     function init() {
       initTheme();
@@ -734,6 +952,7 @@
       renderMenuList();
       renderHistory();
       if (window.lucide) lucide.createIcons();
+      initCloudSync();
     }
 
     elBtnPick.addEventListener('click', pickRandomMenu);

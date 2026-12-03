@@ -1137,6 +1137,201 @@
     };
   }
 
+  // =========================================================================
+  // 기능 4: 키(Key) & 스케일(Scale) 구성음 및 다이아토닉 코드 이론 엔진
+  // =========================================================================
+  const KEY_OPTIONS = [
+    { pc: 0, label: 'C', preferFlats: false },
+    { pc: 1, label: 'Db', altLabel: 'C#', preferFlats: true },
+    { pc: 2, label: 'D', preferFlats: false },
+    { pc: 3, label: 'Eb', altLabel: 'D#', preferFlats: true },
+    { pc: 4, label: 'E', preferFlats: false },
+    { pc: 5, label: 'F', preferFlats: true },
+    { pc: 6, label: 'F#', altLabel: 'Gb', preferFlats: false },
+    { pc: 7, label: 'G', preferFlats: false },
+    { pc: 8, label: 'Ab', altLabel: 'G#', preferFlats: true },
+    { pc: 9, label: 'A', preferFlats: false },
+    { pc: 10, label: 'Bb', altLabel: 'A#', preferFlats: true },
+    { pc: 11, label: 'B', preferFlats: false }
+  ];
+
+  // 메이저 키 조표 정보 (pc 기준)
+  const MAJOR_KEY_SIGNATURES = {
+    0: '조표 없음',
+    7: '♯ 1개 (F#)',
+    2: '♯ 2개 (F#, C#)',
+    9: '♯ 3개 (F#, C#, G#)',
+    4: '♯ 4개 (F#, C#, G#, D#)',
+    11: '♯ 5개 (F#, C#, G#, D#, A#)',
+    6: '♯ 6개 (F#, C#, G#, D#, A#, E#)',
+    5: '♭ 1개 (Bb)',
+    10: '♭ 2개 (Bb, Eb)',
+    3: '♭ 3개 (Bb, Eb, Ab)',
+    8: '♭ 4개 (Bb, Eb, Ab, Db)',
+    1: '♭ 5개 (Bb, Eb, Ab, Db, Gb)'
+  };
+
+  const SCALE_DEFINITIONS = [
+    {
+      id: 'major',
+      name: '메이저 (Major / Ionian)',
+      shortName: 'Major',
+      intervals: [0, 2, 4, 5, 7, 9, 11],
+      degrees: ['R', '2', '3', '4', '5', '6', '7'],
+      diatonicQualities: ['', 'm', 'm', '', '', 'm', 'dim'],
+      diatonicRomans: ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°']
+    },
+    {
+      id: 'minor',
+      name: '내추럴 마이너 (Natural Minor)',
+      shortName: 'Minor',
+      intervals: [0, 2, 3, 5, 7, 8, 10],
+      degrees: ['R', '2', 'b3', '4', '5', 'b6', 'b7'],
+      diatonicQualities: ['m', 'dim', '', 'm', 'm', '', ''],
+      diatonicRomans: ['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII']
+    },
+    {
+      id: 'harmonic_minor',
+      name: '하모닉 마이너 (Harmonic Minor)',
+      shortName: 'Harmonic Minor',
+      intervals: [0, 2, 3, 5, 7, 8, 11],
+      degrees: ['R', '2', 'b3', '4', '5', 'b6', '7'],
+      diatonicQualities: ['m', 'dim', 'aug', 'm', '', '', 'dim'],
+      diatonicRomans: ['i', 'ii°', 'III+', 'iv', 'V', 'VI', 'vii°']
+    },
+    {
+      id: 'melodic_minor',
+      name: '멜로딕 마이너 (Melodic Minor)',
+      shortName: 'Melodic Minor',
+      intervals: [0, 2, 3, 5, 7, 9, 11],
+      degrees: ['R', '2', 'b3', '4', '5', '6', '7'],
+      diatonicQualities: ['m', 'm', 'aug', '', '', 'dim', 'dim'],
+      diatonicRomans: ['i', 'ii', 'III+', 'IV', 'V', 'vi°', 'vii°']
+    },
+    {
+      id: 'major_pentatonic',
+      name: '메이저 펜타토닉 (Major Pentatonic)',
+      shortName: 'Major Pentatonic',
+      intervals: [0, 2, 4, 7, 9],
+      degrees: ['R', '2', '3', '5', '6'],
+      diatonicQualities: null,
+      diatonicRomans: null
+    },
+    {
+      id: 'minor_pentatonic',
+      name: '마이너 펜타토닉 (Minor Pentatonic)',
+      shortName: 'Minor Pentatonic',
+      intervals: [0, 3, 5, 7, 10],
+      degrees: ['R', 'b3', '4', '5', 'b7'],
+      diatonicQualities: null,
+      diatonicRomans: null
+    },
+    {
+      id: 'blues',
+      name: '블루스 스케일 (Minor Blues)',
+      shortName: 'Blues',
+      intervals: [0, 3, 5, 6, 7, 10],
+      degrees: ['R', 'b3', '4', 'b5', '5', 'b7'],
+      diatonicQualities: null,
+      diatonicRomans: null
+    },
+    {
+      id: 'dorian',
+      name: '도리안 (Dorian Mode)',
+      shortName: 'Dorian',
+      intervals: [0, 2, 3, 5, 7, 9, 10],
+      degrees: ['R', '2', 'b3', '4', '5', '6', 'b7'],
+      diatonicQualities: ['m', 'm', '', '', 'm', 'dim', ''],
+      diatonicRomans: ['i', 'ii', 'III', 'IV', 'v', 'vi°', 'VII']
+    },
+    {
+      id: 'mixolydian',
+      name: '믹솔리디안 (Mixolydian Mode)',
+      shortName: 'Mixolydian',
+      intervals: [0, 2, 4, 5, 7, 9, 10],
+      degrees: ['R', '2', '3', '4', '5', '6', 'b7'],
+      diatonicQualities: ['', 'm', 'dim', '', 'm', 'm', ''],
+      diatonicRomans: ['I', 'ii', 'iii°', 'IV', 'v', 'vi', 'VII']
+    },
+    {
+      id: 'lydian',
+      name: '리디안 (Lydian Mode)',
+      shortName: 'Lydian',
+      intervals: [0, 2, 4, 6, 7, 9, 11],
+      degrees: ['R', '2', '3', '#4', '5', '6', '7'],
+      diatonicQualities: ['', '', 'm', 'dim', '', 'm', 'm'],
+      diatonicRomans: ['I', 'II', 'iii', '#iv°', 'V', 'vi', 'vii']
+    },
+    {
+      id: 'phrygian',
+      name: '프리지안 (Phrygian Mode)',
+      shortName: 'Phrygian',
+      intervals: [0, 1, 3, 5, 7, 8, 10],
+      degrees: ['R', 'b2', 'b3', '4', '5', 'b6', 'b7'],
+      diatonicQualities: ['m', '', '', 'm', 'dim', '', 'm'],
+      diatonicRomans: ['i', 'II', 'III', 'iv', 'v°', 'VI', 'vii']
+    }
+  ];
+
+  function getScaleInfo(rootPc, scaleId = 'major') {
+    const normRoot = ((rootPc % 12) + 12) % 12;
+    const scale = SCALE_DEFINITIONS.find(s => s.id === scaleId) || SCALE_DEFINITIONS[0];
+    const keyOpt = KEY_OPTIONS.find(k => k.pc === normRoot) || KEY_OPTIONS[0];
+
+    // 마이너/블루스 계열은 표준 조표 기준(Dm, Gm, Cm, Fm, Bbm, Ebm -> 플랫 / Am, Em, Bm, F#m, C#m, G#m -> 샤프)
+    let preferFlats = keyOpt.preferFlats;
+    if (scaleId === 'minor' || scaleId === 'harmonic_minor' || scaleId === 'melodic_minor' || scaleId === 'minor_pentatonic' || scaleId === 'blues' || scaleId === 'phrygian') {
+      const MINOR_FLAT_ROOTS = new Set([0, 2, 3, 5, 7, 10]); // Cm, Dm, Ebm, Fm, Gm, Bbm
+      preferFlats = MINOR_FLAT_ROOTS.has(normRoot);
+    }
+
+    const rootName = pcToName(normRoot, preferFlats);
+    const notes = scale.intervals.map((iv, idx) => {
+      const pc = (normRoot + iv) % 12;
+      return {
+        pc,
+        interval: iv,
+        degree: scale.degrees[idx],
+        name: pcToName(pc, preferFlats),
+        isRoot: iv === 0
+      };
+    });
+
+    const pcMap = new Map();
+    notes.forEach(n => pcMap.set(n.pc, n));
+
+    let keySignatureText = '';
+    if (scale.id === 'major') {
+      keySignatureText = MAJOR_KEY_SIGNATURES[normRoot] || '';
+    } else if (scale.id === 'minor') {
+      const relMajorPc = (normRoot + 3) % 12;
+      const relMajorName = pcToName(relMajorPc, FLAT_PREF_ROOTS.has(relMajorPc));
+      keySignatureText = `${MAJOR_KEY_SIGNATURES[relMajorPc] || ''} · 나란한조 ${relMajorName} Major`;
+    }
+
+    const diatonicChords = (scale.diatonicQualities && scale.diatonicRomans)
+      ? notes.map((n, idx) => ({
+          roman: scale.diatonicRomans[idx],
+          symbol: `${n.name}${scale.diatonicQualities[idx]}`,
+          rootPc: n.pc,
+          rootName: n.name
+        }))
+      : [];
+
+    return {
+      rootPc: normRoot,
+      rootName,
+      preferFlats,
+      scale,
+      title: `${rootName} ${scale.shortName}`,
+      fullTitle: `${rootName} ${scale.name}`,
+      keySignatureText,
+      notes,
+      pcMap,
+      diatonicChords
+    };
+  }
+
   // 현재 지판 마커들을 기타 TAB 문자열(6번줄 -> 1번줄)로 요약
   function getTabFromMarkers(markersInput) {
     const markers = Array.isArray(markersInput) ? markersInput : Array.from(markersInput || []);
@@ -1159,6 +1354,9 @@
 
   global.ChordEngine = {
     CHORD_QUALITIES,
+    KEY_OPTIONS,
+    SCALE_DEFINITIONS,
+    getScaleInfo,
     parseChordQuery,
     getSuggestions,
     findVoicings,

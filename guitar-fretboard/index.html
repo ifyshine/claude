@@ -238,6 +238,68 @@
       </div>
     </section>
 
+    <!-- 기능 4: 키(Key) 구성음 & 인터랙티브 피아노 건반 -->
+    <section class="piano-scale-card" id="pianoScaleCard" aria-label="키 구성음 및 피아노 건반">
+      <div class="section-header">
+        <div class="section-title-group">
+          <h2 class="section-title">🎹 키(Key) 구성음 · 피아노 건반</h2>
+          <span id="pianoScaleTitleBadge" class="status-pill status-valid">C Major</span>
+          <span id="pianoKeySigBadge" class="key-sig-badge">조표 없음</span>
+        </div>
+        <div class="piano-header-actions">
+          <label class="toggle-chip" title="현재 기타 지판에 찍힌 음을 피아노 건반 위에 초록 점으로 함께 표시합니다">
+            <input type="checkbox" id="chkSyncFretboardToPiano" checked>
+            <span>🎸 지판 음 함께 보기</span>
+          </label>
+          <button type="button" id="btnPlayPianoScale" class="btn btn-sm" title="선택된 키의 스케일을 피아노 소리로 순서대로 연주합니다">
+            <span>▶</span> 스케일 연주
+          </button>
+          <button type="button" id="btnApplyScaleToFretboard" class="btn btn-sm btn-primary" title="선택된 키의 모든 구성음을 현재 기타 지판 구간에 표시합니다">
+            <span>🎸</span> 기타 지판에 표시
+          </button>
+        </div>
+      </div>
+
+      <!-- 키(루트) & 스케일 선택 컨트롤 -->
+      <div class="piano-controls-row">
+        <div class="key-selector-group" role="group" aria-label="키 루트 선택">
+          <span class="control-mini-label">키(Key):</span>
+          <div id="pianoKeyButtons" class="key-btn-list"></div>
+        </div>
+
+        <div class="scale-selector-group">
+          <label for="selectPianoScale" class="control-mini-label">스케일:</label>
+          <select id="selectPianoScale" class="select-control"></select>
+        </div>
+      </div>
+
+      <!-- 구성음 요약 칩 -->
+      <div class="scale-notes-bar">
+        <span class="control-mini-label">구성음:</span>
+        <div id="pianoScaleNotesList" class="scale-notes-list"></div>
+      </div>
+
+      <!-- 2옥타브 인터랙티브 피아노 건반 (C3 ~ B4) -->
+      <div class="piano-scroll-wrap">
+        <div id="pianoKeyboard" class="piano-keyboard" role="group" aria-label="2옥타브 피아노 건반"></div>
+      </div>
+
+      <!-- 범례 및 다이아토닉 코드 바로가기 -->
+      <div class="piano-footer-row">
+        <div class="piano-legend">
+          <span class="legend-item"><span class="legend-swatch swatch-root"></span> 루트음(R)</span>
+          <span class="legend-item"><span class="legend-swatch swatch-scale"></span> 키 구성음</span>
+          <span class="legend-item"><span class="legend-swatch swatch-fret"></span> 현재 기타 지판 음</span>
+          <span class="legend-hint">💡 건반 클릭 시 피아노 소리 재생</span>
+        </div>
+
+        <div id="diatonicChordsWrap" class="diatonic-chords-wrap">
+          <span class="control-mini-label">다이아토닉 코드 (클릭 시 지판 표시):</span>
+          <div id="diatonicChordsList" class="diatonic-chords-list"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- 기능 3: 실시간 코드 검증 패널 -->
     <section class="verifier-card" id="chordVerifierCard" aria-label="코드 검증기">
       <div class="section-header">

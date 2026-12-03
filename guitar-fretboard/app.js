@@ -75,6 +75,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const savedFormsCount = document.getElementById('savedFormsCount');
   const savedFormsGrid = document.getElementById('savedFormsGrid');
 
+  // 기능 4: 키(Key) 구성음 & 피아노 건반 DOM 요소
+  const pianoScaleTitleBadge = document.getElementById('pianoScaleTitleBadge');
+  const pianoKeySigBadge = document.getElementById('pianoKeySigBadge');
+  const chkSyncFretboardToPiano = document.getElementById('chkSyncFretboardToPiano');
+  const btnPlayPianoScale = document.getElementById('btnPlayPianoScale');
+  const btnApplyScaleToFretboard = document.getElementById('btnApplyScaleToFretboard');
+  const pianoKeyButtons = document.getElementById('pianoKeyButtons');
+  const selectPianoScale = document.getElementById('selectPianoScale');
+  const pianoScaleNotesList = document.getElementById('pianoScaleNotesList');
+  const pianoKeyboard = document.getElementById('pianoKeyboard');
+  const diatonicChordsWrap = document.getElementById('diatonicChordsWrap');
+  const diatonicChordsList = document.getElementById('diatonicChordsList');
+
   // 상태 변수
   let searchState = {
     parsedChord: null,
@@ -87,6 +100,12 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentVerification = null;
   let activeVerifiedCandidate = null;
   let savedForms = [];
+
+  let pianoState = {
+    rootPc: 0, // C
+    scaleId: 'major',
+    playTimers: []
+  };
 
   // 안전한 HTML 이스케이프 헬퍼 (토스트 강조 등에 사용)
   function escapeHtml(str) {
@@ -208,6 +227,293 @@ document.addEventListener('DOMContentLoaded', () => {
       currentRootDisplay.textContent = '지정되지 않음 (2회 클릭으로 지정)';
       currentRootDisplay.style.color = '#94a3b8';
     }
+  }
+
+  // =========================================================================
+  // 기능 4: 키(Key) 구성음 & 2옥타브 인터랙티브 피아노 건반
+  // =========================================================================
+  const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
+
+  function stopPianoScalePlayback() {
+    pianoState.playTimers.forEach(t => clearTimeout(t));
+    pianoState.playTimers = [];
+    pianoKeyboard.querySelectorAll('.piano-key.is-playing').forEach(el => {
+      el.classList.remove('is-playing');
+    });
+  }
+
+  function triggerPianoKeySound(midi, keyEl = null) {
+    const freq = 440 * Math.pow(2, (midi - 69) / 12);
+    if (window.guitarAudio) {
+      if (typeof window.guitarAudio.playPianoNote === 'function') {
+        window.guitarAudio.playPianoNote(freq, 0.75, 0, 1.35);
+      } else {
+        window.guitarAudio.playNote(freq, 0.85, 0);
+      }
+    }
+    const targetEl = keyEl || pianoKeyboard.querySelector(`.piano-key[data-midi="${midi}"]`);
+    if (targetEl) {
+      targetEl.classList.add('is-playing');
+      setTimeout(() => targetEl.classList.remove('is-playing'), 260);
+    }
+  }
+
+  function getActiveFretboardPcs() {
+    const pcs = new Set();
+    for (const marker of fretboard.markers.values()) {
+      pcs.add(((marker.midi % 12) + 12) % 12);
+    }
+    return pcs;
+  }
+
+  function renderPianoKeyboard() {
+    if (!ChordEngine || !pianoKeyboard) return;
+    const info = ChordEngine.getScaleInfo(pianoState.rootPc, pianoState.scaleId);
+    const activeFretPcs = chkSyncFretboardToPiano.checked ? getActiveFretboardPcs() : new Set();
+
+    // 헤더 배지 업데이트
+    pianoScaleTitleBadge.textContent = info.title;
+    if (info.keySignatureText) {
+      pianoKeySigBadge.hidden = false;
+      pianoKeySigBadge.textContent = info.keySignatureText;
+    } else {
+      pianoKeySigBadge.hidden = true;
+    }
+
+    // 키 버튼 활성 상태 갱신
+    pianoKeyButtons.querySelectorAll('.key-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.pc) === pianoState.rootPc);
+    });
+
+    // 구성음 칩 렌더링
+    pianoScaleNotesList.innerHTML = '';
+    for (const n of info.notes) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `scale-note-chip${n.isRoot ? ' is-root' : ''}`;
+      chip.title = `${n.name} (${n.degree}) 소리 듣기`;
+
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = n.name;
+      const degSpan = document.createElement('span');
+      degSpan.className = 'deg';
+      degSpan.textContent = n.degree;
+
+      chip.appendChild(nameSpan);
+      chip.appendChild(degSpan);
+
+      // 클릭 시 해당 음(C4 옥타브 근처) 피아노 재생
+      chip.addEventListener('click', () => {
+        const baseMidi = 48 + info.rootPc + n.interval;
+        const midi = baseMidi <= 71 ? baseMidi : baseMidi - 12;
+        triggerPianoKeySound(midi);
+      });
+
+      pianoScaleNotesList.appendChild(chip);
+    }
+
+    // 2옥타브 피아노 건반 렌더링 (C3=48 ~ B4=71, 흰 건반 14개)
+    pianoKeyboard.innerHTML = '';
+    const TOTAL_WHITE_KEYS = 14;
+    let whiteCount = 0;
+
+    for (let midi = 48; midi <= 71; midi++) {
+      const pc = midi % 12;
+      const octave = Math.floor(midi / 12) - 1;
+      const isBlack = BLACK_PCS.has(pc);
+      const scaleNote = info.pcMap.get(pc) || null;
+      const noteName = scaleNote ? scaleNote.name : ChordEngine.pcToName(pc, info.preferFlats);
+      const isOnFretboard = activeFretPcs.has(pc);
+
+      const keyBtn = document.createElement('button');
+      keyBtn.type = 'button';
+      keyBtn.dataset.midi = String(midi);
+      keyBtn.dataset.pc = String(pc);
+      keyBtn.className = `piano-key ${isBlack ? 'black-key' : 'white-key'}`;
+      if (scaleNote) {
+        keyBtn.classList.add('in-scale');
+        if (scaleNote.isRoot) keyBtn.classList.add('is-root');
+      }
+
+      keyBtn.setAttribute(
+        'aria-label',
+        `${noteName}${octave}${scaleNote ? ` (${scaleNote.degree}, 키 구성음)` : ''}`
+      );
+
+      if (isBlack) {
+        // 직전 흰 건반과 다음 흰 건반의 경계선에 정확히 중앙 정렬
+        keyBtn.style.left = `${(whiteCount / TOTAL_WHITE_KEYS) * 100}%`;
+      } else {
+        whiteCount++;
+      }
+
+      // 기타 지판 음 오버레이 점
+      if (isOnFretboard) {
+        const dot = document.createElement('span');
+        dot.className = 'piano-fret-dot';
+        dot.title = '현재 기타 지판에 선택된 음';
+        keyBtn.appendChild(dot);
+      }
+
+      // 구성음 도수 뱃지
+      if (scaleNote) {
+        const degEl = document.createElement('span');
+        degEl.className = 'piano-key-degree';
+        degEl.textContent = scaleNote.degree;
+        keyBtn.appendChild(degEl);
+      }
+
+      // 음명 라벨
+      const noteEl = document.createElement('span');
+      noteEl.className = 'piano-key-note';
+      noteEl.textContent = noteName;
+      keyBtn.appendChild(noteEl);
+
+      // C3, C4 옥타브 표기
+      if (pc === 0) {
+        const octEl = document.createElement('span');
+        octEl.className = 'piano-key-octave';
+        octEl.textContent = `C${octave}`;
+        keyBtn.appendChild(octEl);
+      }
+
+      keyBtn.addEventListener('click', () => {
+        triggerPianoKeySound(midi, keyBtn);
+      });
+
+      pianoKeyboard.appendChild(keyBtn);
+    }
+
+    // 다이아토닉 코드 렌더링
+    diatonicChordsList.innerHTML = '';
+    if (info.diatonicChords.length > 0) {
+      diatonicChordsWrap.hidden = false;
+      for (const ch of info.diatonicChords) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'diatonic-chord-btn';
+        btn.title = `${ch.roman} (${ch.symbol}) — 클릭하여 기타 지판에 표시`;
+
+        const romanSpan = document.createElement('span');
+        romanSpan.className = 'diatonic-roman';
+        romanSpan.textContent = ch.roman;
+
+        const symSpan = document.createElement('span');
+        symSpan.textContent = ch.symbol;
+
+        btn.appendChild(romanSpan);
+        btn.appendChild(symSpan);
+
+        btn.addEventListener('click', () => {
+          executeChordSearch(ch.symbol);
+        });
+
+        diatonicChordsList.appendChild(btn);
+      }
+    } else {
+      diatonicChordsWrap.hidden = true;
+    }
+  }
+
+  function initPianoScaleControls() {
+    if (!ChordEngine) return;
+
+    // 12개 키 버튼 생성
+    pianoKeyButtons.innerHTML = '';
+    for (const opt of ChordEngine.KEY_OPTIONS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `key-btn${opt.pc === pianoState.rootPc ? ' active' : ''}`;
+      btn.dataset.pc = String(opt.pc);
+      btn.textContent = opt.label;
+      if (opt.altLabel) btn.title = `${opt.label} / ${opt.altLabel}`;
+      btn.addEventListener('click', () => {
+        stopPianoScalePlayback();
+        pianoState.rootPc = opt.pc;
+        renderPianoKeyboard();
+      });
+      pianoKeyButtons.appendChild(btn);
+    }
+
+    // 스케일 셀렉트 채우기
+    selectPianoScale.innerHTML = '';
+    for (const scale of ChordEngine.SCALE_DEFINITIONS) {
+      const option = document.createElement('option');
+      option.value = scale.id;
+      option.textContent = scale.name;
+      selectPianoScale.appendChild(option);
+    }
+    selectPianoScale.value = pianoState.scaleId;
+
+    selectPianoScale.addEventListener('change', (e) => {
+      stopPianoScalePlayback();
+      pianoState.scaleId = e.target.value;
+      renderPianoKeyboard();
+    });
+
+    chkSyncFretboardToPiano.addEventListener('change', () => {
+      renderPianoKeyboard();
+    });
+
+    // 스케일 순서대로 피아노 연주
+    btnPlayPianoScale.addEventListener('click', () => {
+      stopPianoScalePlayback();
+      const info = ChordEngine.getScaleInfo(pianoState.rootPc, pianoState.scaleId);
+      const baseMidi = 48 + info.rootPc; // C3 ~ B3 시작
+      const midiSeq = [...info.scale.intervals.map(iv => baseMidi + iv), baseMidi + 12];
+
+      midiSeq.forEach((midi, idx) => {
+        const timer = setTimeout(() => {
+          const clampedMidi = midi <= 71 ? midi : midi - 12;
+          triggerPianoKeySound(clampedMidi);
+        }, idx * 230);
+        pianoState.playTimers.push(timer);
+      });
+    });
+
+    // 선택한 키/스케일 구성음을 현재 기타 지판 구간 전체에 표시
+    btnApplyScaleToFretboard.addEventListener('click', () => {
+      const info = ChordEngine.getScaleInfo(pianoState.rootPc, pianoState.scaleId);
+      const scaleMarkers = [];
+      const startF = fretboard.startFret;
+      const endF = fretboard.endFret;
+
+      for (let str = 0; str < 6; str++) {
+        for (let f = startF; f <= endF; f++) {
+          const noteInfo = fretboard.getNoteInfo(str, f);
+          if (!noteInfo) continue;
+          const pc = noteInfo.midi % 12;
+          const scaleNote = info.pcMap.get(pc);
+          if (scaleNote) {
+            scaleMarkers.push({
+              stringIndex: str,
+              fret: f,
+              type: scaleNote.isRoot ? 'root' : 'normal',
+              customText: '',
+              color: null
+            });
+          }
+        }
+      }
+
+      voicingBar.hidden = true;
+      fretboard.setMarkers(scaleMarkers, {
+        useFlats: info.preferFlats,
+        selectRoot: false
+      });
+
+      const title = `${info.fullTitle} (${startF}~${endF}F)`;
+      inputTitle.value = title;
+      fretboard.title = title;
+
+      updateStatusBar();
+      updateInspector(null);
+      updateChordVerifier(false);
+      renderPianoKeyboard();
+      showToast(`🎹 <b>${escapeHtml(info.title)}</b> 구성음을 기타 지판(${startF}~${endF}프렛)에 표시했습니다!`, 'success');
+    });
+
+    renderPianoKeyboard();
   }
 
   // =========================================================================
@@ -354,6 +660,11 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         showToast(`🧪 검증 결과: <b>${escapeHtml(result.verdictTitle)}</b>`);
       }
+    }
+
+    // 피아노 건반 위의 기타 지판 음 오버레이도 함께 갱신
+    if (chkSyncFretboardToPiano && chkSyncFretboardToPiano.checked) {
+      renderPianoKeyboard();
     }
   }
 
@@ -1110,6 +1421,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // 저장된 코드 폼 초기 로드
   savedForms = loadSavedFormsFromStorage();
   renderSavedForms();
+
+  // 피아노 키/스케일 뷰어 초기화
+  initPianoScaleControls();
 
   // 최초 로드 시 C 메이저 코드 프리셋으로 보기 좋게 시작
   fretboard.loadPreset('c_major_chord');

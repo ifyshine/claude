@@ -116,6 +116,62 @@ class GuitarAudioEngine {
     }
   }
 
+  // 부드러운 피아노 건반 사운드 합성 (배음 + 로우패스 감쇠)
+  playPianoNote(freq, velocity = 0.72, delaySec = 0, duration = 1.35) {
+    if (this.isMuted || !freq || freq < 20) return;
+    this.init();
+
+    try {
+      const startTime = this.ctx.currentTime + delaySec;
+      const noteGain = this.ctx.createGain();
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(Math.min(5500, freq * 7), startTime);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(400, freq * 2), startTime + duration);
+
+      // 기음(triangle) + 2배음(sine) + 미세한 3배음(sine)으로 따뜻한 피아노 음색 구성
+      const osc1 = this.ctx.createOscillator();
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, startTime);
+
+      const osc2 = this.ctx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, startTime);
+      const g2 = this.ctx.createGain();
+      g2.gain.setValueAtTime(0.28, startTime);
+
+      const osc3 = this.ctx.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(freq * 3, startTime);
+      const g3 = this.ctx.createGain();
+      g3.gain.setValueAtTime(0.09, startTime);
+
+      noteGain.gain.setValueAtTime(0.0001, startTime);
+      noteGain.gain.linearRampToValueAtTime(velocity * 0.42, startTime + 0.012);
+      noteGain.gain.exponentialRampToValueAtTime(0.0008, startTime + duration);
+
+      osc1.connect(filter);
+      osc2.connect(g2);
+      g2.connect(filter);
+      osc3.connect(g3);
+      g3.connect(filter);
+
+      filter.connect(noteGain);
+      noteGain.connect(this.masterGain);
+
+      osc1.start(startTime);
+      osc2.start(startTime);
+      osc3.start(startTime);
+
+      const stopTime = startTime + duration + 0.04;
+      osc1.stop(stopTime);
+      osc2.stop(stopTime);
+      osc3.stop(stopTime);
+    } catch (err) {
+      console.warn('Piano playback error:', err);
+    }
+  }
+
   // 코드 스트럼 재생 (여러 음을 30~45ms 간격으로 아르페지오/스트럼)
   strumNotes(noteList, direction = 'down') {
     if (!noteList || noteList.length === 0) return;
