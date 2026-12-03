@@ -211,6 +211,14 @@ class FretboardEngine {
       // 음을 찍으면 해당 줄의 X 뮤트는 자동 해제
       this.mutedStrings.delete(stringIndex);
 
+      // 기타 한 줄당 1개 음만 유지: 같은 줄의 기존 다른 프렛 마커 자동 교체
+      for (const [mKey, m] of Array.from(this.markers.entries())) {
+        if (m.stringIndex === stringIndex) {
+          this.markers.delete(mKey);
+          if (this.selectedMarkerKey === mKey) this.selectedMarkerKey = null;
+        }
+      }
+
       // 1번째 클릭: 일반 음 생성
       const newMarker = {
         stringIndex,
