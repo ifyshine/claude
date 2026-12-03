@@ -1082,6 +1082,26 @@
     nearMatches.sort((a, b) => b.score - a.score);
 
     const validList = dedupeBySymbol([...exactMatches, ...omittedMatches]);
+    const matchedScales = detectMatchingScales(uniquePcs, explicitRootPc, bassPc);
+
+    // 같은 줄에 여러 음이 찍혀 있고(스케일 박스 형태) 정확히 일치하는 스케일이 있으면 스케일로 우선 안내
+    if (sameStringConflict && matchedScales.length > 0) {
+      const topScale = matchedScales[0];
+      return {
+        status: 'scale_match',
+        isValidChord: false,
+        verdictTitle: `🎹 스케일 일치: ${topScale.title}`,
+        verdictSubtitle: `같은 줄에 여러 음이 배치된 ${topScale.fullTitle} 구성음(${uniquePcs.length}음)입니다.`,
+        uniqueNotes,
+        bassMarker,
+        explicitRootMarker,
+        sameStringConflict,
+        primary: null,
+        alternatives: [],
+        nearMatches: [],
+        matchedScales
+      };
+    }
 
     if (validList.length > 0) {
       const primary = validList[0];
@@ -1116,8 +1136,27 @@
       };
     }
 
-    // 표준 코드에 일치하지 않는 경우
+    // 표준 코드에 일치하지 않는 경우 -> 스케일(음계) 일치 여부도 함께 확인
     const topNear = dedupeBySymbol(nearMatches).slice(0, 3);
+
+    if (matchedScales.length > 0) {
+      const topScale = matchedScales[0];
+      return {
+        status: 'scale_match',
+        isValidChord: false,
+        verdictTitle: `🎹 스케일 일치: ${topScale.title}`,
+        verdictSubtitle: `단일 코드보다는 ${topScale.fullTitle} 구성음(${uniquePcs.length}음)과 정확히 일치합니다.`,
+        uniqueNotes,
+        bassMarker,
+        explicitRootMarker,
+        sameStringConflict,
+        primary: null,
+        alternatives: [],
+        nearMatches: topNear,
+        matchedScales
+      };
+    }
+
     const reason = uniquePcs.length >= 6
       ? `선택된 고유 음이 ${uniquePcs.length}개로 너무 많아 단일 코드보다는 스케일(음계)에 가깝습니다.`
       : '선택된 음 조합이 표준 코드 공식과 정확히 일치하지 않습니다 (비화성음/불협화음 포함).';
@@ -1133,8 +1172,34 @@
       sameStringConflict,
       primary: null,
       alternatives: [],
-      nearMatches: topNear
+      nearMatches: topNear,
+      matchedScales: []
     };
+  }
+
+  function detectMatchingScales(uniquePcs, explicitRootPc, bassPc) {
+    if (!uniquePcs || uniquePcs.length < 5) return [];
+    const pcSet = new Set(uniquePcs);
+    const matches = [];
+
+    for (const rootPc of uniquePcs) {
+      for (let sIdx = 0; sIdx < SCALE_DEFINITIONS.length; sIdx++) {
+        const scale = SCALE_DEFINITIONS[sIdx];
+        if (scale.intervals.length !== pcSet.size) continue;
+        const allMatch = scale.intervals.every(iv => pcSet.has((rootPc + iv) % 12));
+        if (!allMatch) continue;
+
+        let score = 100 - sIdx * 3;
+        if (explicitRootPc !== null && explicitRootPc === rootPc) score += 50;
+        if (bassPc !== null && bassPc === rootPc) score += 20;
+
+        const info = getScaleInfo(rootPc, scale.id);
+        matches.push({ ...info, score });
+      }
+    }
+
+    matches.sort((a, b) => b.score - a.score);
+    return matches.slice(0, 4);
   }
 
   // =========================================================================

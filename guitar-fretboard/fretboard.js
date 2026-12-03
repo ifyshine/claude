@@ -81,7 +81,9 @@ class FretboardEngine {
     this.endFret = 15;   // 종료 프렛
     this.currentTuningKey = 'standard';
     this.useFlats = false; // 플랫 표기 여부
-    this.displayMode = 'notes'; // 'notes', 'intervals', 'fingering', 'custom'
+    this.displayMode = 'notes'; // 'notes', 'intervals'
+    this.inputMode = 'chord'; // 'chord' (한 줄 1음), 'scale' (한 줄 다중 음)
+    this.scaleOverlay = null; // 지판 위 스케일 가이드 오버레이 정보
     this.title = '기타 지판 다이어그램';
     this.theme = 'rosewood'; // 'rosewood', 'ebony', 'modern-dark'
 
@@ -211,11 +213,13 @@ class FretboardEngine {
       // 음을 찍으면 해당 줄의 X 뮤트는 자동 해제
       this.mutedStrings.delete(stringIndex);
 
-      // 기타 한 줄당 1개 음만 유지: 같은 줄의 기존 다른 프렛 마커 자동 교체
-      for (const [mKey, m] of Array.from(this.markers.entries())) {
-        if (m.stringIndex === stringIndex) {
-          this.markers.delete(mKey);
-          if (this.selectedMarkerKey === mKey) this.selectedMarkerKey = null;
+      // 코드 모드일 때만 한 줄당 1개 음 유지 (스케일 모드에서는 한 줄 다중 음 허용)
+      if (this.inputMode === 'chord') {
+        for (const [mKey, m] of Array.from(this.markers.entries())) {
+          if (m.stringIndex === stringIndex) {
+            this.markers.delete(mKey);
+            if (this.selectedMarkerKey === mKey) this.selectedMarkerKey = null;
+          }
         }
       }
 
@@ -389,12 +393,18 @@ class FretboardEngine {
     this.render();
   }
 
+  setScaleOverlay(scaleInfo) {
+    this.scaleOverlay = scaleInfo || null;
+    this.render();
+  }
+
   serializeState() {
     return {
       tuningKey: this.currentTuningKey,
       startFret: this.startFret,
       endFret: this.endFret,
       displayMode: this.displayMode,
+      inputMode: this.inputMode,
       useFlats: this.useFlats,
       title: this.title,
       mutedStrings: Array.from(this.mutedStrings).sort((a, b) => a - b),
@@ -642,6 +652,11 @@ class FretboardEngine {
 
     // 6. 너트 (Nut)
     this.drawNut(ctx, layout);
+
+    // 6.5. 배경 스케일 가이드 오버레이 (활성화된 경우)
+    if (this.scaleOverlay) {
+      this.drawScaleOverlay(ctx, layout);
+    }
 
     // 7. 호버 가이드
     if (!exportMode && this.hoveredCell) {
@@ -933,6 +948,78 @@ class FretboardEngine {
       ctx.fillText(`${stringNum}번`, boardLeft - 56, y);
     }
 
+    ctx.restore();
+  }
+
+  // 배경 스케일 가이드 오버레이 렌더링 (1도 빨강 · 3/5도 주황 · 부수음 작은 노랑)
+  drawScaleOverlay(ctx, layout) {
+    const overlay = this.scaleOverlay;
+    if (!overlay || !overlay.pcMap) return;
+
+    const firstFret = layout.isNutVisible ? 0 : layout.startFret;
+    const lastFret = layout.endFret;
+
+    ctx.save();
+    for (let s = 0; s < 6; s++) {
+      if (this.mutedStrings.has(s)) continue;
+      const y = layout.stringY[s];
+
+      for (let f = firstFret; f <= lastFret; f++) {
+        const key = `${s}_${f}`;
+        if (this.markers.has(key)) continue; // 실제 찍힌 마커가 있으면 덮지 않음
+
+        const info = this.getNoteInfo(s, f);
+        if (!info) continue;
+
+        const pc = ((info.midi % 12) + 12) % 12;
+        const scaleNote = overlay.pcMap.get(pc);
+        if (!scaleNote) continue;
+
+        let x;
+        if (f === 0) {
+          if (!layout.isNutVisible) continue;
+          x = layout.boardLeft - 14;
+        } else {
+          const item = layout.fretXMap.get(f);
+          if (!item) continue;
+          x = item.centerX;
+        }
+
+        const isRoot = scaleNote.isRoot;
+        const isTriad = !isRoot && (scaleNote.degree === '3' || scaleNote.degree === 'b3' || scaleNote.degree === '5');
+        const radius = isRoot ? 13 : (isTriad ? 12 : 9.5);
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+
+        if (isRoot) {
+          ctx.fillStyle = 'rgba(220, 38, 38, 0.38)';
+          ctx.strokeStyle = 'rgba(248, 113, 113, 0.92)';
+          ctx.lineWidth = 2;
+        } else if (isTriad) {
+          ctx.fillStyle = 'rgba(234, 88, 12, 0.34)';
+          ctx.strokeStyle = 'rgba(251, 146, 60, 0.88)';
+          ctx.lineWidth = 1.8;
+        } else {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
+          ctx.lineWidth = 1.3;
+        }
+
+        ctx.fill();
+        ctx.stroke();
+
+        const label = this.displayMode === 'intervals'
+          ? (isRoot ? '1' : scaleNote.degree)
+          : scaleNote.name;
+
+        ctx.fillStyle = isRoot ? '#fecaca' : (isTriad ? '#ffedd5' : '#fef08a');
+        ctx.font = `bold ${isRoot || isTriad ? 10 : 8.5}px "Outfit", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, x, y + 0.5);
+      }
+    }
     ctx.restore();
   }
 

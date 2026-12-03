@@ -20,6 +20,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCopyClipboard = document.getElementById('btnCopyClipboard');
   const btnDownloadImage = document.getElementById('btnDownloadImage');
   const displayModeButtons = document.querySelectorAll('#displayModeControl .seg-btn');
+  const inputModeButtons = document.querySelectorAll('#inputModeControl .seg-btn');
+  const btnScaleGuideToggle = document.getElementById('btnScaleGuideToggle');
+  const scaleGuideLabel = document.getElementById('scaleGuideLabel');
 
   // 하단 상태 표시
   const activeNotesList = document.getElementById('activeNotesList');
@@ -98,7 +101,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let pianoState = {
     rootPc: 0, // C
     scaleId: 'major',
-    playTimers: []
+    playTimers: [],
+    showScaleGuide: false
   };
 
   // 안전한 HTML 이스케이프 헬퍼 (토스트 강조 등에 사용)
@@ -194,6 +198,32 @@ document.addEventListener('DOMContentLoaded', () => {
       currentRootDisplay.textContent = '지정되지 않음 (2회 클릭으로 지정)';
       currentRootDisplay.style.color = '#94a3b8';
     }
+  }
+
+  // 입력 모드 전환 헬퍼 ('chord': 한 줄 1음 / 'scale': 한 줄 다중 음)
+  function setInputMode(mode) {
+    const safeMode = mode === 'scale' ? 'scale' : 'chord';
+    fretboard.inputMode = safeMode;
+    inputModeButtons.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.inputMode === safeMode);
+    });
+  }
+
+  // 지판 배경 스케일 가이드 동기화
+  function syncScaleGuideOverlay() {
+    if (!ChordEngine) return;
+    const info = ChordEngine.getScaleInfo(pianoState.rootPc, pianoState.scaleId);
+
+    if (btnScaleGuideToggle) {
+      btnScaleGuideToggle.classList.toggle('is-on', pianoState.showScaleGuide);
+    }
+    if (scaleGuideLabel) {
+      scaleGuideLabel.textContent = pianoState.showScaleGuide
+        ? `${info.title} 가이드 ON`
+        : '스케일 가이드';
+    }
+
+    fretboard.setScaleOverlay(pianoState.showScaleGuide ? info : null);
   }
 
   // =========================================================================
@@ -390,6 +420,11 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       diatonicChordsWrap.hidden = true;
     }
+
+    // 지판 배경 스케일 가이드가 켜져 있으면 함께 실시간 갱신
+    if (pianoState.showScaleGuide) {
+      syncScaleGuideOverlay();
+    }
   }
 
   function initPianoScaleControls() {
@@ -474,6 +509,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       voicingBar.hidden = true;
+      setInputMode('scale');
       fretboard.setMarkers(scaleMarkers, {
         useFlats: info.preferFlats,
         selectRoot: false
@@ -564,6 +600,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (result.status === 'valid_omitted') {
       verifierStatusBadge.classList.add('status-valid');
       verifierStatusBadge.textContent = '✅ 코드 성립 (생략형)';
+    } else if (result.status === 'scale_match') {
+      verifierStatusBadge.classList.add('status-scale');
+      verifierStatusBadge.textContent = '🎹 스케일 일치';
     } else if (result.status === 'dyad' || result.status === 'single_note') {
       verifierStatusBadge.classList.add('status-warn');
       verifierStatusBadge.textContent = '⚠️ 불완전 화음';
@@ -614,6 +653,25 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         verifierExtrasList.appendChild(chip);
       });
+    } else if (result.status === 'scale_match' && result.matchedScales && result.matchedScales.length > 0) {
+      verifierExtras.hidden = false;
+      verifierExtrasLabel.textContent = '일치하는 스케일 (클릭 시 피아노·가이드 연동):';
+      for (const sc of result.matchedScales) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'alt-chord-chip';
+        chip.textContent = sc.title;
+        chip.title = `${sc.fullTitle} — 피아노 건반 및 스케일 가이드에 반영`;
+        chip.addEventListener('click', () => {
+          pianoState.rootPc = sc.rootPc;
+          pianoState.scaleId = sc.scale.id;
+          selectPianoScale.value = sc.scale.id;
+          renderPianoKeyboard();
+          syncScaleGuideOverlay();
+          showToast(`🎹 피아노·스케일을 <b>${escapeHtml(sc.title)}</b>(으)로 맞췄습니다!`, 'success');
+        });
+        verifierExtrasList.appendChild(chip);
+      }
     } else if (result.nearMatches && result.nearMatches.length > 0) {
       verifierExtras.hidden = false;
       verifierExtrasLabel.textContent = '가장 가까운 코드 힌트:';
@@ -710,6 +768,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (let i = 0; i < 6; i++) {
       if (voicing.frets[i] < 0) mutedStrings.push(5 - i);
     }
+    setInputMode('chord');
     ensureFretsVisible(markers);
     fretboard.setMarkers(markers, {
       useFlats: parsedChord.preferFlats,
@@ -954,12 +1013,13 @@ document.addEventListener('DOMContentLoaded', () => {
     fretboard.setFretRange(s, e);
     syncFretRangeUI(s, e);
 
-    // 표시 모드 복원 (구버전 custom 저장값은 notes로 안전 변환)
+    // 표시 모드 및 입력 모드 복원
     const mode = form.displayMode === 'intervals' ? 'intervals' : 'notes';
     fretboard.displayMode = mode;
     displayModeButtons.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.mode === mode);
     });
+    setInputMode(form.inputMode === 'scale' ? 'scale' : 'chord');
 
     // 제목 및 마커·뮤트 줄 복원
     inputTitle.value = form.name;
@@ -1105,6 +1165,7 @@ document.addEventListener('DOMContentLoaded', () => {
       startFret: state.startFret,
       endFret: state.endFret,
       displayMode: state.displayMode,
+      inputMode: state.inputMode || 'chord',
       useFlats: state.useFlats,
       mutedStrings: state.mutedStrings || [],
       markers: state.markers,
@@ -1261,6 +1322,33 @@ document.addEventListener('DOMContentLoaded', () => {
       setDisplayMode(btn.dataset.mode);
     });
   });
+
+  // 입력 모드 전환 (코드 1음 / 스케일 다중 음)
+  inputModeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.inputMode;
+      setInputMode(mode);
+      if (mode === 'scale') {
+        showToast('🎼 <b>스케일(다중 음) 모드</b> — 한 줄에 여러 프렛을 자유롭게 찍을 수 있습니다.');
+      } else {
+        showToast('🎸 <b>코드(1음) 모드</b> — 한 줄당 1개 음만 유지됩니다.');
+      }
+    });
+  });
+
+  // 지판 배경 스케일 가이드 토글
+  if (btnScaleGuideToggle) {
+    btnScaleGuideToggle.addEventListener('click', () => {
+      pianoState.showScaleGuide = !pianoState.showScaleGuide;
+      syncScaleGuideOverlay();
+      const info = ChordEngine.getScaleInfo(pianoState.rootPc, pianoState.scaleId);
+      if (pianoState.showScaleGuide) {
+        showToast(`🎹 지판 배경에 <b>${escapeHtml(info.title)}</b> 스케일 가이드를 표시합니다!`, 'success');
+      } else {
+        showToast('스케일 가이드를 숨겼습니다.');
+      }
+    });
+  }
 
   // 초기화 버튼
   btnClearAll.addEventListener('click', () => {
