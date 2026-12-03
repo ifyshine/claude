@@ -13,7 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const selectFretPreset = document.getElementById('selectFretPreset');
   const selectStartFret = document.getElementById('selectStartFret');
   const selectEndFret = document.getElementById('selectEndFret');
-  const selectPreset = document.getElementById('selectPreset');
   const btnClearAll = document.getElementById('btnClearAll');
   const btnStrum = document.getElementById('btnStrum');
   const btnMuteToggle = document.getElementById('btnMuteToggle');
@@ -23,14 +22,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const displayModeButtons = document.querySelectorAll('#displayModeControl .seg-btn');
 
   // 인스펙터 요소
-  const markerInspector = document.getElementById('markerInspector');
+  const inspectorEmptyState = document.getElementById('inspectorEmptyState');
+  const inspectorActiveContent = document.getElementById('inspectorActiveContent');
   const inspectorBadge = document.getElementById('inspectorBadge');
   const inspectorCoords = document.getElementById('inspectorCoords');
   const inspectorFreq = document.getElementById('inspectorFreq');
   const btnTypeNormal = document.getElementById('btnTypeNormal');
   const btnTypeRoot = document.getElementById('btnTypeRoot');
-  const inputCustomLabel = document.getElementById('inputCustomLabel');
-  const chipButtons = document.querySelectorAll('.chip-btn');
   const btnDeleteSelected = document.getElementById('btnDeleteSelectedMarker');
 
   // 하단 상태 표시
@@ -178,15 +176,19 @@ document.addEventListener('DOMContentLoaded', () => {
     syncFretRangeUI(nextStart, nextEnd);
   }
 
-  // 인스펙터 패널 갱신
+  // 인스펙터 패널 갱신 (우측 고정 카드: 빈 상태 / 선택 상태 전환)
   function updateInspector(markerKey) {
     if (!markerKey || !fretboard.markers.has(markerKey)) {
-      markerInspector.style.display = 'none';
+      if (inspectorEmptyState) inspectorEmptyState.hidden = false;
+      if (inspectorActiveContent) inspectorActiveContent.hidden = true;
+      if (btnDeleteSelected) btnDeleteSelected.hidden = true;
       return;
     }
 
     const marker = fretboard.markers.get(markerKey);
-    markerInspector.style.display = 'flex';
+    if (inspectorEmptyState) inspectorEmptyState.hidden = true;
+    if (inspectorActiveContent) inspectorActiveContent.hidden = false;
+    if (btnDeleteSelected) btnDeleteSelected.hidden = false;
 
     const stringNum = marker.stringIndex + 1;
     const fretText = marker.fret === 0 ? '개방현 (Nut)' : `${marker.fret}프렛`;
@@ -196,13 +198,15 @@ document.addEventListener('DOMContentLoaded', () => {
     inspectorFreq.textContent = `주파수: ${Math.round(marker.freq * 10) / 10} Hz`;
 
     const isRoot = marker.type === 'root';
-    inspectorBadge.textContent = marker.customText || (isRoot ? 'R' : marker.noteName);
+    let badgeText = marker.noteName;
+    if (fretboard.displayMode === 'intervals') {
+      badgeText = isRoot ? 'R' : (fretboard.getIntervalString(marker.midi) || marker.noteName);
+    }
+    inspectorBadge.textContent = badgeText;
     inspectorBadge.classList.toggle('is-root', isRoot);
 
     btnTypeNormal.classList.toggle('active', !isRoot);
     btnTypeRoot.classList.toggle('active', isRoot);
-
-    inputCustomLabel.value = marker.customText || '';
   }
 
   // 상태 바 요약 갱신
@@ -990,8 +994,8 @@ document.addEventListener('DOMContentLoaded', () => {
     fretboard.setFretRange(s, e);
     syncFretRangeUI(s, e);
 
-    // 표시 모드 복원
-    const mode = form.displayMode || 'notes';
+    // 표시 모드 복원 (구버전 custom 저장값은 notes로 안전 변환)
+    const mode = form.displayMode === 'intervals' ? 'intervals' : 'notes';
     fretboard.displayMode = mode;
     displayModeButtons.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.mode === mode);
@@ -1305,32 +1309,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // 프리셋 불러오기
-  selectPreset.addEventListener('change', (e) => {
-    const val = e.target.value;
-    if (!val) return;
-
-    if (val === 'c_major_chord') {
-      inputTitle.value = 'C 메이저 오픈 코드';
-      fretboard.title = 'C 메이저 오픈 코드';
-    } else if (val === 'am7_chord') {
-      inputTitle.value = 'Am7 오픈 코드';
-      fretboard.title = 'Am7 오픈 코드';
-    } else if (val === 'a_minor_pentatonic') {
-      inputTitle.value = 'A 마이너 펜타토닉 스케일 (1번 폼)';
-      fretboard.title = 'A 마이너 펜타토닉 스케일 (1번 폼)';
-    }
-
-    voicingBar.hidden = true;
-    fretboard.useFlats = false;
-    fretboard.loadPreset(val);
-    updateStatusBar();
-    updateInspector(fretboard.selectedMarkerKey);
-    updateChordVerifier(false);
-    showToast(`<b>${escapeHtml(inputTitle.value)}</b> 프리셋을 불러왔습니다!`, 'success');
-    e.target.value = '';
-  });
-
   // 초기화 버튼
   btnClearAll.addEventListener('click', () => {
     if (fretboard.markers.size === 0) return;
@@ -1415,44 +1393,6 @@ document.addEventListener('DOMContentLoaded', () => {
       updateStatusBar();
       updateChordVerifier(false);
     }
-  });
-
-  // 인스펙터: 커스텀 텍스트 입력
-  inputCustomLabel.addEventListener('input', (e) => {
-    if (fretboard.selectedMarkerKey) {
-      const val = e.target.value;
-      if (val.trim().length > 0 && fretboard.displayMode !== 'custom') {
-        setDisplayMode('custom');
-      }
-      fretboard.updateMarkerText(fretboard.selectedMarkerKey, val);
-      const marker = fretboard.markers.get(fretboard.selectedMarkerKey);
-      inspectorBadge.textContent = val || (marker.type === 'root' ? 'R' : marker.noteName);
-    }
-  });
-
-  // 인스펙터: 빠른 입력 칩
-  chipButtons.forEach((chip) => {
-    chip.addEventListener('click', () => {
-      if (!fretboard.selectedMarkerKey) return;
-
-      if (chip.dataset.reset) {
-        inputCustomLabel.value = '';
-        fretboard.updateMarkerText(fretboard.selectedMarkerKey, '');
-      } else {
-        const text = chip.dataset.text;
-        if (fretboard.displayMode !== 'custom') {
-          setDisplayMode('custom');
-        }
-        inputCustomLabel.value = text;
-        fretboard.updateMarkerText(fretboard.selectedMarkerKey, text);
-        if (text === 'R') {
-          fretboard.updateMarkerType(fretboard.selectedMarkerKey, 'root');
-        }
-      }
-      updateInspector(fretboard.selectedMarkerKey);
-      updateStatusBar();
-      updateChordVerifier(false);
-    });
   });
 
   // 인스펙터: 개별 삭제
