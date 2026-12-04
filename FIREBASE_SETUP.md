@@ -55,4 +55,4 @@ window.APP_FIREBASE_CONFIG = {
 ```
 
 2. 변경 사항을 Git에 커밋·푸시합니다.
-3. 웹(`https://ifyshine.github.io/claude/menu-picker/`)을 열고 우측 상단 **Google 로그인**을 한 번만 누르면, 이후 PC와 폰에서 메뉴를 추가/삭제할 때마다 자동으로 실시간 동기화됩니다!
+3. 웹(`https://ifyshine.github.io/vibe/menu-picker/`)을 열고 우측 상단 **Google 로그인**을 한 번만 누르면, 이후 PC와 폰에서 메뉴를 추가/삭제할 때마다 자동으로 실시간 동기화됩니다!

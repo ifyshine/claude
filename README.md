@@ -5,7 +5,7 @@
 ## 📂 저장소 구조
 
 ```text
-git_test/
+git_vibe/
 ├── index.html            # 프로젝트 통합 메인 대시보드 포털
 ├── firebase-config.js    # ☁️ Firebase 공유 설정 파일
 ├── firebase-sync.js      # ☁️ Firebase 공용 실시간 동기화 헬퍼
